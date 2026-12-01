@@ -77,13 +77,20 @@ _pg_url = (
 )
 
 if _pg_url:
-    import dj_database_url
+    from urllib.parse import urlparse, parse_qs
+    _u = urlparse(_pg_url)
+    _qs = parse_qs(_u.query)
     DATABASES = {
-        'default': dj_database_url.parse(
-            _pg_url,
-            conn_max_age=0,
-            ssl_require=True,
-        )
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _u.path.lstrip('/'),
+            'USER': _u.username or '',
+            'PASSWORD': _u.password or '',
+            'HOST': _u.hostname or '',
+            'PORT': str(_u.port or 5432),
+            'CONN_MAX_AGE': 0,
+            'OPTIONS': {'sslmode': _qs.get('sslmode', ['require'])[0]},
+        }
     }
 else:
     if os.environ.get('VERCEL'):
