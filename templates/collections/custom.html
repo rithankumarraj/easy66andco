@@ -15,12 +15,14 @@
     width: 100%;
     -webkit-overflow-scrolling: touch;
   }
+
   .thavanai-note-table {
     width: 100%;
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
   }
+
   .thavanai-note-table thead th {
     position: sticky;
     top: 0;
@@ -35,9 +37,11 @@
     text-align: center;
     word-wrap: break-word;
   }
+
   .thavanai-note-table thead th:last-child {
     border-right: none;
   }
+
   .thavanai-note-table td {
     border-right: 1px solid #cbd5e1;
     border-bottom: 1px solid #cbd5e1;
@@ -48,45 +52,55 @@
     font-size: 0.94rem;
     overflow: hidden;
   }
+
   .thavanai-note-table td:last-child {
     border-right: none;
   }
+
   .thavanai-note-table tr.row-paid {
     background: #f0fdf4;
   }
+
   .thavanai-note-table tr.row-overdue {
     background: #fff7ed;
   }
+
   .thavanai-num-cell {
     font-weight: 800;
     color: #0f172a;
     background: #f8fafc;
   }
+
   .thavanai-date-text {
     font-weight: 700;
     color: #1e293b;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+
   .thavanai-inst-text {
     font-weight: 700;
     color: #334155;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+
   .thavanai-bal-text {
     font-weight: 800;
     color: #0f172a;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+
   .thavanai-bal-text.pending-bal {
     color: #94a3b8;
     font-weight: 600;
   }
+
   .thavanai-bal-text.cleared {
     color: #059669;
   }
+
   .thavanai-credit-input {
     width: 100%;
     height: 38px;
@@ -100,22 +114,26 @@
     padding: 2px 4px;
     -moz-appearance: textfield;
   }
+
   .thavanai-credit-input::-webkit-outer-spin-button,
   .thavanai-credit-input::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
   }
+
   .thavanai-credit-input:focus {
     outline: none;
     border-color: #0e7c6b;
     background: #f0fdf9;
     box-shadow: 0 0 0 2px rgba(14, 124, 107, 0.18);
   }
+
   .thavanai-credit-input.is-history {
     background: #dcfce7;
     border-color: #86efac;
     color: #166534;
   }
+
   .auto-save-pill {
     display: inline-flex;
     align-items: center;
@@ -127,34 +145,42 @@
     background: #f1f5f9;
     color: #475569;
   }
+
   .auto-save-pill.saving {
     background: #fef3c7;
     color: #92400e;
   }
+
   .auto-save-pill.saved {
     background: #dcfce7;
     color: #166534;
   }
+
   .auto-save-pill.error {
     background: #fee2e2;
     color: #991b1b;
   }
+
   @media (max-width: 600px) {
     .thavanai-card-mobile {
       padding: 10px 8px !important;
     }
+
     .thavanai-note-sheet {
       max-height: 75vh;
     }
+
     .thavanai-note-table thead th {
       font-size: 0.8rem;
       padding: 10px 2px;
     }
+
     .thavanai-note-table td {
       font-size: 0.82rem;
       padding: 4px 2px;
       height: 44px;
     }
+
     .thavanai-credit-input {
       height: 34px;
       font-size: 0.86rem;
@@ -188,34 +214,35 @@
     <div class="form-group" id="customCustWrap" style="position:relative;">
       <label data-i18n="th_customer">Select Customer *</label>
       <div style="position:relative;display:flex;align-items:center;">
-        <span class="material-symbols-outlined" style="position:absolute;left:10px;font-size:18px;color:var(--text-muted);pointer-events:none;">search</span>
+        <span class="material-symbols-outlined"
+          style="position:absolute;left:10px;font-size:18px;color:var(--text-muted);pointer-events:none;">search</span>
         <input type="text" id="custSearchInput" class="form-control"
           value="{% if selected_customer %}{{ selected_customer.name }} — {{ selected_customer.phone }} (#{{ selected_customer.customer_id }}){% endif %}"
-          placeholder="Search customer by name, phone, or ID..."
-          style="padding-left:34px;padding-right:34px;"
-          autocomplete="off"
-          onfocus="openCustDropdown()"
-          oninput="filterCustDropdown()">
+          placeholder="Search customer by name, phone, or ID..." style="padding-left:34px;padding-right:34px;"
+          autocomplete="off" onfocus="openCustDropdown()" oninput="filterCustDropdown()">
         <button type="button" id="custClearBtn" onclick="clearCustInput()"
           style="display:{% if selected_customer %}block{% else %}none{% endif %};position:absolute;right:8px;background:none;border:none;cursor:pointer;color:var(--text-muted);">
           <span class="material-symbols-outlined" style="font-size:18px;">close</span>
         </button>
       </div>
 
-      <div id="custDropdown" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#ffffff;border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:0 8px 20px rgba(0,0,0,0.12);max-height:240px;overflow-y:auto;z-index:200;">
+      <div id="custDropdown"
+        style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#ffffff;border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:0 8px 20px rgba(0,0,0,0.12);max-height:240px;overflow-y:auto;z-index:200;">
         {% for c in customers %}
-          <a href="{% url 'custom_collection' %}?customer={{ c.pk }}"
-            class="cust-dd-item"
-            data-search="{{ c.name|lower }} {{ c.phone|lower }} {{ c.customer_id|lower }}"
-            style="padding:9px 12px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;gap:8px;text-decoration:none;color:inherit;font-size:0.86rem;">
-            <div>
-              <strong style="color:var(--text-dark);">{{ c.name }}</strong>
-              <span style="color:var(--text-muted);font-size:0.8rem;margin-left:6px;">{{ c.phone }}</span>
-            </div>
-            <span style="font-size:0.75rem;font-weight:700;background:#f1f5f9;color:var(--primary);padding:2px 7px;border-radius:4px;font-family:monospace;">#{{ c.customer_id }}</span>
-          </a>
+        <a href="{% url 'custom_collection' %}?customer={{ c.pk }}" class="cust-dd-item"
+          data-search="{{ c.name|lower }} {{ c.phone|lower }} {{ c.customer_id|lower }}"
+          style="padding:9px 12px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;gap:8px;text-decoration:none;color:inherit;font-size:0.86rem;">
+          <div>
+            <strong style="color:var(--text-dark);">{{ c.name }}</strong>
+            <span style="color:var(--text-muted);font-size:0.8rem;margin-left:6px;">{{ c.phone }}</span>
+          </div>
+          <span
+            style="font-size:0.75rem;font-weight:700;background:#f1f5f9;color:var(--primary);padding:2px 7px;border-radius:4px;font-family:monospace;">#{{ c.customer_id }}</span>
+        </a>
         {% endfor %}
-        <div id="custDdEmpty" style="display:none;padding:12px;text-align:center;color:var(--text-muted);font-size:0.84rem;">No matching customer found.</div>
+        <div id="custDdEmpty"
+          style="display:none;padding:12px;text-align:center;color:var(--text-muted);font-size:0.84rem;">No matching
+          customer found.</div>
       </div>
     </div>
 
@@ -223,19 +250,22 @@
     <div class="form-group">
       <label data-i18n="th_loan_id">Select Loan *</label>
       {% if selected_customer %}
-        {% if customer_loans %}
-          <select class="form-control" onchange="if(this.value) window.location.href='{% url 'custom_collection' %}?customer={{ selected_customer.pk }}&loan=' + this.value;">
-            {% for l in customer_loans %}
-              <option value="{{ l.pk }}" {% if selected_loan and selected_loan.pk == l.pk %}selected{% endif %}>
-                {{ l.loan_id }} — Gross {{ l.gross_principal|inr }} · Bal {{ l.outstanding|inr }} ({{ l.status|title }})
-              </option>
-            {% endfor %}
-          </select>
-        {% else %}
-          <input type="text" class="form-control" value="No loans found for this customer" readonly style="background:#f8fafc;color:var(--text-muted);">
-        {% endif %}
+      {% if customer_loans %}
+      <select class="form-control"
+        onchange="if(this.value) window.location.href='{% url 'custom_collection' %}?customer={{ selected_customer.pk }}&loan=' + this.value;">
+        {% for l in customer_loans %}
+        <option value="{{ l.pk }}" {% if selected_loan and selected_loan.pk == l.pk %}selected{% endif %}>
+          {{ l.loan_id }} — Gross {{ l.gross_principal|inr }} · Bal {{ l.outstanding|inr }} ({{ l.status|title }})
+        </option>
+        {% endfor %}
+      </select>
       {% else %}
-        <input type="text" class="form-control" value="Select a customer first..." readonly style="background:#f8fafc;color:var(--text-muted);">
+      <input type="text" class="form-control" value="No loans found for this customer" readonly
+        style="background:#f8fafc;color:var(--text-muted);">
+      {% endif %}
+      {% else %}
+      <input type="text" class="form-control" value="Select a customer first..." readonly
+        style="background:#f8fafc;color:var(--text-muted);">
       {% endif %}
     </div>
   </div>
@@ -479,7 +509,7 @@
           inputEl.setAttribute('data-orig-paid', amtNum > 0 ? String(Math.round(amtNum)) : '');
           inputEl.classList.toggle('is-history', amtNum > 0);
           tr.classList.toggle('row-paid', amtNum > 0);
-          setSaveStatus('saved', 'Saved ✓');
+          setSaveStatus('saved', (data.outstanding <= 0 || data.status === 'completed') ? 'Loan Completed ✓' : 'Saved ✓');
         } else {
           setSaveStatus('error', 'Save failed');
         }
@@ -493,6 +523,8 @@
     if (e.key === 'Enter' || e.keyCode === 13) {
       e.preventDefault();
       saveRowNow(n, inputEl);
+      const remBal = recalcBalances();
+      if (remBal <= 0) return;
       if (n >= rowCount) {
         appendNextRows(10);
       }
@@ -506,14 +538,14 @@
   }
 
   function onAmountTyped(n, inputEl) {
-    recalcBalances();
+    const remBal = recalcBalances();
     const raw = inputEl.value.trim();
     const amtNum = raw !== '' ? parseFloat(raw) : 0;
     const tr = inputEl.closest('tr');
     inputEl.classList.toggle('is-history', amtNum > 0);
     if (tr) tr.classList.toggle('row-paid', amtNum > 0);
 
-    if (n === rowCount && raw !== '' && amtNum > 0) {
+    if (remBal > 0 && n === rowCount && raw !== '' && amtNum > 0) {
       appendNextRows(10);
     }
     if (autoSaveTimers[n]) clearTimeout(autoSaveTimers[n]);
@@ -525,39 +557,58 @@
 
   function recalcBalances() {
     let runningBal = GROSS_PRINCIPAL;
+    let completedAtRow = null;
 
     for (let n = 1; n <= rowCount; n++) {
       const amtInput = document.querySelector(`input[data-amt-row="${n}"]`);
       const balSpan = document.getElementById(`bal-row-${n}`);
+      const tr = amtInput ? amtInput.closest('tr') : null;
       if (!amtInput || !balSpan) continue;
 
       const raw = amtInput.value.trim();
       const amt = (raw !== '' && parseFloat(raw) > 0) ? parseFloat(raw) : 0;
+
+      if (completedAtRow !== null && amt <= 0) {
+        if (tr) tr.style.display = 'none';
+        continue;
+      }
+      if (tr) tr.style.display = '';
 
       if (amt > 0) {
         runningBal = Math.max(0, runningBal - amt);
         balSpan.textContent = formatRs(runningBal);
         balSpan.classList.remove('pending-bal');
         balSpan.classList.toggle('cleared', runningBal <= 0);
+        if (runningBal <= 0 && completedAtRow === null) {
+          completedAtRow = n;
+        }
       } else {
         balSpan.textContent = formatRs(runningBal);
         balSpan.classList.add('pending-bal');
         balSpan.classList.remove('cleared');
       }
     }
+    return runningBal;
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     const tbody = document.getElementById('thavanaiRowsBody');
     if (!tbody) return;
 
-    // Show all paid history rows + next 10 upcoming rows (minimum 10 rows)
     let lastPaidIdx = -1;
     for (let i = 0; i < INSTALLMENT_ROWS.length; i++) {
       if (INSTALLMENT_ROWS[i].status === 'paid') lastPaidIdx = i;
     }
-    const initialCount = Math.max(10, lastPaidIdx + 1 + 10);
+
+    const isCompleted = STARTING_BALANCE <= 0;
+    const initialCount = isCompleted
+      ? Math.max(1, lastPaidIdx + 1)
+      : Math.max(10, lastPaidIdx + 1 + 10);
     appendNextRows(initialCount);
+
+    if (isCompleted) {
+      setSaveStatus('saved', 'Loan Completed ✓');
+    }
   });
 </script>
 {% endblock %}
