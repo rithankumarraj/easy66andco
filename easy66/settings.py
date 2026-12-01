@@ -66,23 +66,41 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'easy66.wsgi.application'
 
-# Database — using SQLite (copy to /tmp on Vercel serverless read-only filesystem)
+# Database — Neon / Vercel Postgres when configured, else SQLite (copied to /tmp on Vercel)
 if os.environ.get('VERCEL'):
     SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
-    _tmp_db = Path('/tmp/db.sqlite3')
-    _src_db = BASE_DIR / 'db.sqlite3'
-    if not _tmp_db.exists() and _src_db.exists():
-        shutil.copy2(_src_db, _tmp_db)
-    _DB_PATH = _tmp_db
-else:
-    _DB_PATH = BASE_DIR / 'db.sqlite3'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': _DB_PATH,
+_pg_url = (
+    os.environ.get('POSTGRES_URL')
+    or os.environ.get('DATABASE_URL')
+    or os.environ.get('POSTGRES_URL_NON_POOLING')
+)
+
+if _pg_url:
+    import dj_database_url
+    DATABASES = {
+        'default': dj_database_url.parse(
+            _pg_url,
+            conn_max_age=0,
+            ssl_require=True,
+        )
     }
-}
+else:
+    if os.environ.get('VERCEL'):
+        _tmp_db = Path('/tmp/db.sqlite3')
+        _src_db = BASE_DIR / 'db.sqlite3'
+        if not _tmp_db.exists() and _src_db.exists():
+            shutil.copy2(_src_db, _tmp_db)
+        _DB_PATH = _tmp_db
+    else:
+        _DB_PATH = BASE_DIR / 'db.sqlite3'
+
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': _DB_PATH,
+        }
+    }
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
