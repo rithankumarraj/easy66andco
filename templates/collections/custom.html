@@ -387,8 +387,9 @@
         <input type="number" name="collected_amt"
           class="thavanai-credit-input ${histClass}"
           data-amt-row="${n}" data-orig-paid="${origAttr}"
-          min="0" step="1" placeholder="" ${valAttr}
+          min="0" step="1" enterkeyhint="next" placeholder="" ${valAttr}
           oninput="onAmountTyped(${n}, this)"
+          onkeydown="onAmountKeyDown(event, ${n}, this)"
           onblur="saveRowNow(${n}, this)">
       </td>
     `;
@@ -486,6 +487,22 @@
       .catch(function () {
         setSaveStatus('error', 'Save failed');
       });
+  }
+
+  function onAmountKeyDown(e, n, inputEl) {
+    if (e.key === 'Enter' || e.keyCode === 13) {
+      e.preventDefault();
+      saveRowNow(n, inputEl);
+      if (n >= rowCount) {
+        appendNextRows(10);
+      }
+      const nextInput = document.querySelector(`input[data-amt-row="${n + 1}"]`);
+      if (nextInput) {
+        nextInput.focus();
+        if (typeof nextInput.select === 'function') nextInput.select();
+        nextInput.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
   }
 
   function onAmountTyped(n, inputEl) {
