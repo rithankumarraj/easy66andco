@@ -646,6 +646,147 @@ def settle_full_loan(request, pk):
     return redirect('loan_detail', pk=pk)
 
 
+@login_required
+def custom_collection(request):
+    """
+    Digital Thavanai Note (Custom Collection Page).
+    Allows selecting a customer & loan, viewing a 10-column segmented ledger with
+    3 rows (Balance Money, Installment Money, Collected Money), entering partial or
+    extra collected amounts with live balance updates, and auto-adding 10-column rows.
+    """
+    customers = _get_customers(request).order_by('name')
+    all_loans = _get_loans(request).select_related('customer').order_by('-created_at')
+
+    cust_id = request.GET.get('customer') or request.POST.get('customer_id') or ''
+    loan_id = request.GET.get('loan') or request.POST.get('loan_id') or ''
+
+    selected_customer = None
+    selected_loan = None
+
+    if loan_id and str(loan_id).isdigit():
+        selected_loan = all_loans.filter(pk=int(loan_id)).first()
+        if selected_loan:
+            selected_customer = selected_loan.customer
+
+    if not selected_customer and cust_id and str(cust_id).isdigit():
+        selected_customer = customers.filter(pk=int(cust_id)).first()
+
+    if selected_customer and not selected_loan:
+        cust_loans = all_loans.filter(customer=selected_customer)
+        selected_loan = cust_loans.filter(status='active').first() or cust_loans.first()
+
+    customer_loans = all_loans.filter(customer=selected_customer) if selected_customer else Loan.objects.none()
+
+    if request.method == 'POST' and selected_loan:
+        nums = request.POST.getlist('inst_num')
+        amounts = request.POST.getlist('collected_amt')
+        today_date = date.today()
+        now_ts = timezone.now()
+        updated_count = 0
+
+        existing_map = {inst.num: inst for inst in selected_loan.installments.all()}
+        max_existing_num = max(existing_map.keys()) if existing_map else 0
+
+        for n_str, a_str in zip(nums, amounts):
+            if not str(n_str).strip().isdigit():
+                continue
+            num = int(n_str)
+            raw_amt = str(a_str).strip()
+            inst = existing_map.get(num)
+
+            if raw_amt == '':
+                continue
+
+            try:
+                amt = Decimal(raw_amt)
+            except Exception:
+                continue
+
+            if amt > 0:
+                if inst is None:
+                    # Create extra installment slot beyond initial schedule
+                    offset = num - max_existing_num
+                    if selected_loan.frequency == 'daily':
+                        due = today_date + timedelta(days=max(0, offset - 1))
+                    elif selected_loan.frequency == 'weekly':
+                        due = today_date + timedelta(weeks=max(0, offset - 1))
+                    else:
+                        due = today_date + timedelta(days=max(0, offset - 1) * 30)
+                    inst = Installment(
+                        loan=selected_loan,
+                        num=num,
+                        due_date=due,
+                        amount=selected_loan.installment_amount,
+                    )
+                changed = (inst.status != 'paid' or Decimal(str(inst.paid_amount)) != amt)
+                if changed:
+                    inst.status = 'paid'
+                    inst.paid_amount = amt
+                    if not inst.paid_date:
+                        inst.paid_date = today_date
+                    if not inst.paid_at:
+                        inst.paid_at = now_ts
+                    if not inst.collected_by:
+                        inst.collected_by = request.user
+                    inst.save()
+                    updated_count += 1
+            elif amt == 0 and inst and inst.status == 'paid':
+                inst.status = 'overdue' if inst.due_date < today_date else 'pending'
+                inst.paid_amount = Decimal('0')
+                inst.paid_date = None
+                inst.paid_at = None
+                inst.collected_by = None
+                inst.save()
+                updated_count += 1
+
+        if selected_loan.outstanding() <= 0:
+            selected_loan.status = 'completed'
+        elif selected_loan.status == 'completed':
+            selected_loan.status = 'active'
+        selected_loan.save(update_fields=['status'])
+
+        messages.success(
+            request,
+            f'Thavanai Note saved for {selected_loan.loan_id} ({updated_count} entries updated). Remaining Balance: ₹{selected_loan.outstanding():,.0f}'
+        )
+        return redirect(f"{request.path}?customer={selected_customer.pk}&loan={selected_loan.pk}")
+
+    # Build initial slots for selected loan (multiples of 10 columns)
+    slots = []
+    if selected_loan:
+        insts = list(selected_loan.installments.order_by('num'))
+        for inst in insts:
+            slots.append({
+                'num': inst.num,
+                'inst_amt': float(inst.amount),
+                'paid_amt': float(inst.paid_amount) if inst.status == 'paid' else None,
+                'status': inst.status,
+                'paid_date': inst.paid_date.strftime('%d %b') if inst.paid_date else '',
+            })
+        # Pad to at least 10 columns, or next multiple of 10 if last paid is at the boundary
+        paid_nums = [s['num'] for s in slots if s['paid_amt'] is not None]
+        last_paid_num = max(paid_nums) if paid_nums else 0
+        min_needed = max(10, ((last_paid_num // 10) + 1) * 10) if last_paid_num > 0 and last_paid_num % 10 == 0 else max(10, ((max(len(slots), last_paid_num) + 9) // 10) * 10)
+        # Ensure we start with at least 10 columns, and if last_paid_num == len(slots) we have room for next 10
+        while len(slots) < min_needed:
+            next_num = len(slots) + 1
+            slots.append({
+                'num': next_num,
+                'inst_amt': float(selected_loan.installment_amount),
+                'paid_amt': None,
+                'status': 'pending',
+                'paid_date': '',
+            })
+
+    return render(request, 'collections/custom.html', {
+        'customers': customers,
+        'customer_loans': customer_loans,
+        'selected_customer': selected_customer,
+        'selected_loan': selected_loan,
+        'slots_json': json.dumps(slots),
+    })
+
+
 # ─────────────────── Cashfree Subscriptions & AutoPay ───────────────────
 @login_required
 def create_loan_mandate(request, pk):

@@ -41,6 +41,7 @@ urlpatterns = [
 
     # Collections (Dedicated Page)
     path('collections/', views.collection_list, name='collection_list'),
+    path('collections/custom/', views.custom_collection, name='custom_collection'),
 
     # Public Loan Request & Borrowers
     path('loan-request/', views.loan_request_public, name='loan_request_public'),

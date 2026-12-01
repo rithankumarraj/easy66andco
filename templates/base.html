@@ -50,9 +50,15 @@
           </a>
         </li>
         <li>
-          <a href="{% url 'collection_list' %}" class="nav-link {% if 'collection' in request.resolver_match.url_name %}active{% endif %}">
+          <a href="{% url 'collection_list' %}" class="nav-link {% if request.resolver_match.url_name == 'collection_list' %}active{% endif %}">
             <span class="material-symbols-outlined">payments</span>
             <span data-i18n="nav_collections">Collections</span>
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'custom_collection' %}" class="nav-link {% if request.resolver_match.url_name == 'custom_collection' %}active{% endif %}">
+            <span class="material-symbols-outlined">edit_note</span>
+            <span data-i18n="nav_custom_collection">Custom Collection</span>
           </a>
         </li>
         <li>

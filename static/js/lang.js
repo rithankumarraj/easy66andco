@@ -12,6 +12,7 @@ const DICT = {
   'nav_loans': { en: 'Loans', ta: 'கடன்கள்' },
   'nav_loan_requests': { en: 'Loan Requests', ta: 'கடன் விண்ணப்பங்கள்' },
   'nav_collections': { en: 'Collections', ta: 'வசூல் விவரம்' },
+  'nav_custom_collection': { en: 'Custom Collection', ta: 'தனிப்பயன் வசூல்' },
   'nav_whatsapp': { en: 'WhatsApp', ta: 'வாட்ஸ்அப்' },
   'nav_inquiries': { en: 'Inquiries', ta: 'விவர தேடல்' },
   'nav_reports': { en: 'Reports', ta: 'அறிக்கைகள்' },
