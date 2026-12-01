@@ -678,14 +678,14 @@ def custom_collection(request):
     customer_loans = all_loans.filter(customer=selected_customer) if selected_customer else Loan.objects.none()
 
     if request.method == 'POST' and selected_loan:
+        inst_ids = request.POST.getlist('inst_id')
         dates = request.POST.getlist('entry_date')
         amounts = request.POST.getlist('collected_amt')
-        signatures = request.POST.getlist('signature')
         today_date = date.today()
         now_ts = timezone.now()
         updated_count = 0
 
-        unpaid_queue = list(selected_loan.installments.exclude(status='paid').order_by('num'))
+        existing_map = {str(inst.pk): inst for inst in selected_loan.installments.all()}
         max_existing_num = selected_loan.installments.order_by('-num').values_list('num', flat=True).first() or 0
 
         for idx, a_str in enumerate(amounts):
@@ -699,35 +699,41 @@ def custom_collection(request):
             if amt <= 0:
                 continue
 
-            sig = signatures[idx].strip() if idx < len(signatures) else ''
+            iid = inst_ids[idx].strip() if idx < len(inst_ids) else ''
             d_str = dates[idx].strip() if idx < len(dates) else ''
-            paid_dt = today_date
+            entry_dt = today_date
             if d_str:
                 try:
-                    paid_dt = datetime.strptime(d_str, '%Y-%m-%d').date()
+                    entry_dt = datetime.strptime(d_str, '%Y-%m-%d').date()
                 except ValueError:
-                    paid_dt = today_date
+                    entry_dt = today_date
 
-            if unpaid_queue:
-                inst = unpaid_queue.pop(0)
+            inst = existing_map.get(iid) if iid else None
+            if inst:
+                if inst.status == 'paid' and inst.paid_amount == amt:
+                    continue
+                inst.status = 'paid'
+                inst.paid_amount = amt
+                if not inst.paid_date:
+                    inst.paid_date = today_date
+                inst.paid_at = now_ts
+                inst.collected_by = request.user
+                inst.save()
+                updated_count += 1
             else:
                 max_existing_num += 1
-                inst = Installment(
+                Installment.objects.create(
                     loan=selected_loan,
                     num=max_existing_num,
-                    due_date=paid_dt,
+                    due_date=entry_dt,
                     amount=selected_loan.installment_amount,
+                    status='paid',
+                    paid_amount=amt,
+                    paid_date=today_date,
+                    paid_at=now_ts,
+                    collected_by=request.user,
                 )
-
-            inst.status = 'paid'
-            inst.paid_amount = amt
-            inst.paid_date = paid_dt
-            inst.paid_at = now_ts
-            inst.collected_by = request.user
-            if sig:
-                inst.cashfree_reference_id = sig[:100]
-            inst.save()
-            updated_count += 1
+                updated_count += 1
 
         if selected_loan.outstanding() <= 0:
             selected_loan.status = 'completed'
@@ -741,7 +747,28 @@ def custom_collection(request):
         )
         return redirect(f"{request.path}?customer={selected_customer.pk}&loan={selected_loan.pk}")
 
+    installment_rows = []
+    if selected_loan:
+        for inst in selected_loan.installments.order_by('num'):
+            disp_dt = inst.paid_date if (inst.status == 'paid' and inst.paid_date) else inst.due_date
+            installment_rows.append({
+                'id': inst.pk,
+                'num': inst.num,
+                'due_date_iso': inst.due_date.strftime('%Y-%m-%d'),
+                'date_disp': disp_dt.strftime('%d/%m/%y'),
+                'inst_amount': float(inst.amount),
+                'paid_amount': float(inst.paid_amount) if inst.status == 'paid' else None,
+                'status': inst.status,
+            })
+
     starting_balance = float(selected_loan.outstanding()) if selected_loan else 0.0
+    gross_principal = float(selected_loan.gross_principal) if selected_loan else 0.0
+    loan_inst_amount = float(selected_loan.installment_amount) if selected_loan else 0.0
+    last_due_date_iso = (
+        installment_rows[-1]['due_date_iso']
+        if installment_rows
+        else (selected_loan.start_date.strftime('%Y-%m-%d') if selected_loan else date.today().strftime('%Y-%m-%d'))
+    )
 
     return render(request, 'collections/custom.html', {
         'customers': customers,
@@ -749,6 +776,11 @@ def custom_collection(request):
         'selected_customer': selected_customer,
         'selected_loan': selected_loan,
         'starting_balance': starting_balance,
+        'gross_principal': gross_principal,
+        'loan_inst_amount': loan_inst_amount,
+        'loan_freq': selected_loan.frequency if selected_loan else 'daily',
+        'last_due_date_iso': last_due_date_iso,
+        'installment_rows_json': json.dumps(installment_rows),
         'today_iso': date.today().strftime('%Y-%m-%d'),
     })
 

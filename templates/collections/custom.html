@@ -10,85 +10,115 @@
     border-radius: 10px;
     overflow: hidden;
     background: #ffffff;
-  }
-  .thavanai-note-scroll {
     width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
   }
   .thavanai-note-table {
     width: 100%;
-    min-width: 560px;
+    table-layout: fixed;
     border-collapse: collapse;
   }
   .thavanai-note-table th {
     background: #f8fafc;
     color: #0f172a;
     font-weight: 800;
-    font-size: 0.88rem;
-    padding: 12px 8px;
+    font-size: 0.84rem;
+    padding: 10px 4px;
     border: 1.5px solid #1e293b;
     text-align: center;
+    word-wrap: break-word;
   }
   .thavanai-note-table td {
-    border: 1.5px solid #334155;
-    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+    padding: 4px 3px;
     text-align: center;
     vertical-align: middle;
-    height: 46px;
+    height: 42px;
+    font-size: 0.86rem;
+    overflow: hidden;
+  }
+  .thavanai-note-table tr.row-paid {
+    background: #f0fdf4;
+  }
+  .thavanai-note-table tr.row-overdue {
+    background: #fff7ed;
   }
   .thavanai-num-cell {
-    width: 64px;
     font-weight: 800;
-    font-size: 0.95rem;
     color: #0f172a;
     background: #f8fafc;
   }
-  .thavanai-cell-input {
-    width: 100%;
-    height: 36px;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    text-align: center;
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: #0f172a;
-    padding: 2px 6px;
+  .thavanai-date-text {
+    font-weight: 600;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  .thavanai-cell-input:focus {
-    outline: none;
-    border-color: #0e7c6b;
-    background: #f0fdf9;
-  }
-  .thavanai-credit-input {
-    color: #0e7c6b;
-    font-weight: 800;
+  .thavanai-inst-text {
+    font-weight: 600;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .thavanai-bal-text {
     font-weight: 800;
-    font-size: 0.95rem;
     color: #1e293b;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .thavanai-bal-text.pending-bal {
+    color: #94a3b8;
+    font-weight: 600;
   }
   .thavanai-bal-text.cleared {
     color: #059669;
   }
-  .thavanai-sig-input {
+  .thavanai-credit-input {
     width: 100%;
-    height: 36px;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
+    height: 34px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
     text-align: center;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: #0f172a;
-    padding: 2px 6px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #0e7c6b;
+    padding: 2px 4px;
+    -moz-appearance: textfield;
   }
-  .thavanai-sig-input:focus {
+  .thavanai-credit-input::-webkit-outer-spin-button,
+  .thavanai-credit-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .thavanai-credit-input:focus {
     outline: none;
-    border-color: #0d233a;
-    background: #f8fafc;
+    border-color: #0e7c6b;
+    background: #f0fdf9;
+    box-shadow: 0 0 0 2px rgba(14, 124, 107, 0.15);
+  }
+  .thavanai-credit-input.is-history {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+  }
+  @media (max-width: 600px) {
+    .thavanai-card-mobile {
+      padding: 12px 10px !important;
+    }
+    .thavanai-note-table th {
+      font-size: 0.72rem;
+      padding: 8px 2px;
+    }
+    .thavanai-note-table td {
+      font-size: 0.74rem;
+      padding: 3px 2px;
+      height: 38px;
+    }
+    .thavanai-credit-input {
+      height: 30px;
+      font-size: 0.78rem;
+      padding: 1px 2px;
+    }
   }
 </style>
 {% endblock %}
@@ -195,13 +225,13 @@
   </div>
 </div>
 
-<!-- 3. Traditional 5-Column Thavanai Note Table -->
-<div class="card" style="width:100%;">
+<!-- 3. Automated Mobile-Fit Thavanai Note Table -->
+<div class="card thavanai-card-mobile" style="width:100%;">
   <div class="card-header-row" style="flex-wrap:wrap;gap:10px;">
     <div>
       <h3 class="card-title">{{ selected_customer.name }} — {{ selected_loan.loan_id }}</h3>
       <div class="card-subtitle">
-        Empty Thavanai Note sheet. Enter Date, Collected (₹), and type Signature manually. Adds 10 more rows automatically when row 10 is filled.
+        Automated loan dates, installment amount &amp; live balance with full payment history. Enter Collected (₹) in the last column.
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
@@ -222,20 +252,18 @@
     <input type="hidden" name="loan_id" value="{{ selected_loan.pk }}">
 
     <div class="thavanai-note-sheet">
-      <div class="thavanai-note-scroll">
-        <table class="thavanai-note-table">
-          <thead>
-            <tr>
-              <th style="width:64px;" data-i18n="th_note_no">எண்</th>
-              <th style="width:145px;" data-i18n="th_note_date">தேதி</th>
-              <th style="width:145px;" data-i18n="th_note_credit">வரவு ரூபாய்</th>
-              <th style="width:145px;" data-i18n="th_note_balance">பாக்கி ரூபாய்</th>
-              <th style="min-width:160px;" data-i18n="th_note_signature">கையெழுத்து</th>
-            </tr>
-          </thead>
-          <tbody id="thavanaiRowsBody"></tbody>
-        </table>
-      </div>
+      <table class="thavanai-note-table">
+        <thead>
+          <tr>
+            <th style="width:10%;" data-i18n="th_note_no">#</th>
+            <th style="width:22%;" data-i18n="th_note_date">Date</th>
+            <th style="width:20%;" data-i18n="th_note_inst">Inst.</th>
+            <th style="width:24%;" data-i18n="th_note_balance">Balance</th>
+            <th style="width:24%;" data-i18n="th_note_credit">Collected</th>
+          </tr>
+        </thead>
+        <tbody id="thavanaiRowsBody"></tbody>
+      </table>
     </div>
 
     <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-light);flex-wrap:wrap;">
@@ -295,63 +323,122 @@
     if (wrap && dd && !wrap.contains(e.target)) { dd.style.display = 'none'; }
   });
 
-  // ── Traditional 5-Column Thavanai Note Table ──
+  // ── Automated Mobile-Fit Thavanai Note Table ──
+  const INSTALLMENT_ROWS = {{ installment_rows_json|default:"[]"|safe }};
+  const GROSS_PRINCIPAL = {{ gross_principal|default:0 }};
   const STARTING_BALANCE = {{ starting_balance|default:0 }};
-  const TODAY_ISO = "{{ today_iso }}";
+  const LOAN_INST_AMOUNT = {{ loan_inst_amount|default:0 }};
+  const LOAN_FREQ = "{{ loan_freq|default:'daily' }}";
+  const LAST_DUE_ISO = "{{ last_due_date_iso|default:'' }}";
   let rowCount = 0;
 
   function formatRs(val) {
     return '₹' + Math.round(val).toLocaleString('en-IN');
   }
 
-  function appendTenRows() {
+  function addDaysIso(isoStr, days) {
+    const parts = (isoStr || '').split('-');
+    const d = parts.length === 3
+      ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10))
+      : new Date();
+    d.setDate(d.getDate() + days);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return {
+      iso: `${yyyy}-${mm}-${dd}`,
+      disp: `${dd}/${mm}/${String(yyyy).slice(-2)}`
+    };
+  }
+
+  function stepDaysForFreq() {
+    if (LOAN_FREQ === 'weekly') return 7;
+    if (LOAN_FREQ === 'monthly') return 30;
+    return 1;
+  }
+
+  function buildRowElement(rowData) {
+    rowCount++;
+    const n = rowCount;
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-row-num', n);
+    if (rowData.status === 'paid') tr.className = 'row-paid';
+    else if (rowData.status === 'overdue') tr.className = 'row-overdue';
+
+    const isPaid = rowData.status === 'paid' && rowData.paid_amount !== null;
+    const valAttr = isPaid ? `value="${Math.round(rowData.paid_amount)}"` : '';
+    const histClass = isPaid ? 'is-history' : '';
+    const origAttr = isPaid ? Math.round(rowData.paid_amount) : '';
+
+    tr.innerHTML = `
+      <td class="thavanai-num-cell">${rowData.num}.</td>
+      <td>
+        <span class="thavanai-date-text">${rowData.date_disp}</span>
+        <input type="hidden" name="inst_id" value="${rowData.id || ''}">
+        <input type="hidden" name="entry_date" value="${rowData.due_date_iso}">
+      </td>
+      <td>
+        <span class="thavanai-inst-text">${formatRs(rowData.inst_amount)}</span>
+      </td>
+      <td>
+        <span class="thavanai-bal-text" id="bal-row-${n}">—</span>
+      </td>
+      <td>
+        <input type="number" name="collected_amt"
+          class="thavanai-credit-input ${histClass}"
+          data-amt-row="${n}" data-orig-paid="${origAttr}"
+          min="0" step="1" placeholder="0" ${valAttr}
+          oninput="onAmountTyped(${n}, this)">
+      </td>
+    `;
+    return tr;
+  }
+
+  function appendNextRows(count) {
     const tbody = document.getElementById('thavanaiRowsBody');
     if (!tbody) return;
 
-    for (let i = 0; i < 10; i++) {
-      rowCount++;
-      const n = rowCount;
-      const tr = document.createElement('tr');
-      tr.setAttribute('data-row-num', n);
-      tr.innerHTML = `
-        <td class="thavanai-num-cell">${n}.</td>
-        <td>
-          <input type="date" name="entry_date" class="thavanai-cell-input" data-date-row="${n}">
-        </td>
-        <td>
-          <input type="number" name="collected_amt" class="thavanai-cell-input thavanai-credit-input"
-            data-amt-row="${n}" min="0" step="1" placeholder=""
-            oninput="onAmountTyped(${n}, this)">
-        </td>
-        <td>
-          <span class="thavanai-bal-text" id="bal-row-${n}"></span>
-        </td>
-        <td>
-          <input type="text" name="signature" class="thavanai-sig-input"
-            autocomplete="off" spellcheck="false" placeholder="">
-        </td>
-      `;
-      tbody.appendChild(tr);
+    const step = stepDaysForFreq();
+    for (let i = 0; i < count; i++) {
+      const idx = rowCount;
+      let rowData;
+      if (idx < INSTALLMENT_ROWS.length) {
+        rowData = INSTALLMENT_ROWS[idx];
+      } else {
+        const extraOffset = idx - INSTALLMENT_ROWS.length + 1;
+        const baseIso = LAST_DUE_ISO || "{{ today_iso }}";
+        const dt = addDaysIso(baseIso, extraOffset * step);
+        rowData = {
+          id: '',
+          num: idx + 1,
+          due_date_iso: dt.iso,
+          date_disp: dt.disp,
+          inst_amount: LOAN_INST_AMOUNT,
+          paid_amount: null,
+          status: 'pending'
+        };
+      }
+      tbody.appendChild(buildRowElement(rowData));
     }
+    recalcBalances();
+  }
+
+  function appendTenRows() {
+    appendNextRows(10);
   }
 
   function onAmountTyped(n, inputEl) {
-    const raw = inputEl.value.trim();
-    const dateInput = document.querySelector(`input[data-date-row="${n}"]`);
-    if (raw !== '' && parseFloat(raw) > 0 && dateInput && !dateInput.value) {
-      dateInput.value = TODAY_ISO;
-    }
     recalcBalances();
-
-    // Auto-add 10 more rows when entering in the last row
+    const raw = inputEl.value.trim();
     if (n === rowCount && raw !== '' && parseFloat(raw) > 0) {
-      appendTenRows();
+      appendNextRows(10);
     }
   }
 
   function recalcBalances() {
-    let runningBal = STARTING_BALANCE;
-    let totalEntered = 0;
+    let runningBal = GROSS_PRINCIPAL;
+    let newOrChangedTotal = 0;
+    let totalCollectedAll = 0;
 
     for (let n = 1; n <= rowCount; n++) {
       const amtInput = document.querySelector(`input[data-amt-row="${n}"]`);
@@ -359,28 +446,43 @@
       if (!amtInput || !balSpan) continue;
 
       const raw = amtInput.value.trim();
-      if (raw !== '' && parseFloat(raw) > 0) {
-        const amt = parseFloat(raw);
+      const origRaw = amtInput.getAttribute('data-orig-paid') || '';
+      const amt = (raw !== '' && parseFloat(raw) > 0) ? parseFloat(raw) : 0;
+
+      if (amt > 0) {
         runningBal = Math.max(0, runningBal - amt);
-        totalEntered += amt;
+        totalCollectedAll += amt;
+        const origVal = origRaw !== '' ? parseFloat(origRaw) : 0;
+        if (amt !== origVal) {
+          newOrChangedTotal += (amt - origVal);
+        }
         balSpan.textContent = formatRs(runningBal);
+        balSpan.classList.remove('pending-bal');
         balSpan.classList.toggle('cleared', runningBal <= 0);
       } else {
-        balSpan.textContent = '';
+        balSpan.textContent = formatRs(runningBal);
+        balSpan.classList.add('pending-bal');
         balSpan.classList.remove('cleared');
       }
     }
 
     const newCollEl = document.getElementById('liveNewCollected');
     const finalBalEl = document.getElementById('liveFinalBalance');
-    if (newCollEl) newCollEl.textContent = formatRs(totalEntered);
-    if (finalBalEl) finalBalEl.textContent = formatRs(Math.max(0, STARTING_BALANCE - totalEntered));
+    if (newCollEl) newCollEl.textContent = formatRs(Math.max(0, newOrChangedTotal));
+    if (finalBalEl) finalBalEl.textContent = formatRs(Math.max(0, GROSS_PRINCIPAL - totalCollectedAll));
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    if (document.getElementById('thavanaiRowsBody')) {
-      appendTenRows();
+    const tbody = document.getElementById('thavanaiRowsBody');
+    if (!tbody) return;
+
+    // Show all paid history rows + next 10 upcoming rows (minimum 10 rows)
+    let lastPaidIdx = -1;
+    for (let i = 0; i < INSTALLMENT_ROWS.length; i++) {
+      if (INSTALLMENT_ROWS[i].status === 'paid') lastPaidIdx = i;
     }
+    const initialCount = Math.max(10, lastPaidIdx + 1 + 10);
+    appendNextRows(initialCount);
   });
 </script>
 {% endblock %}
