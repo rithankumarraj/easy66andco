@@ -182,6 +182,10 @@
 
     // Click anywhere on mobile cards with data-card-href to open detail page
     document.addEventListener('click', function (e) {
+      const dateInput = e.target.closest('input[type="date"]');
+      if (dateInput && typeof dateInput.showPicker === 'function') {
+        try { dateInput.showPicker(); } catch (err) {}
+      }
       const card = e.target.closest('[data-card-href]');
       if (!card) return;
       if (e.target.closest('a, button, input, select, textarea, form, label')) return;
