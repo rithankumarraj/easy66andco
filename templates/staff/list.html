@@ -29,6 +29,7 @@
               <th data-i18n="th_phone">Phone</th>
               <th data-i18n="lbl_email">Email</th>
               <th>Assigned Customers</th>
+              <th>Loan Issue Permission</th>
               <th style="text-align:right;" data-i18n="th_actions">Actions</th>
             </tr>
           </thead>
@@ -41,6 +42,15 @@
                 <td>{{ item.user.email|default:"—" }}</td>
                 <td>
                   <span class="badge badge-completed">{{ item.assigned }} customers</span>
+                </td>
+                <td>
+                  <a href="{% url 'staff_toggle_loan_permission' item.user.pk %}" style="text-decoration:none;" title="Click to switch between Direct Issue and Loan Request Approval">
+                    {% if item.profile.can_issue_loan %}
+                      <span class="badge badge-active" style="cursor:pointer;">✓ Direct Issue Allowed</span>
+                    {% else %}
+                      <span class="badge badge-warning" style="cursor:pointer;">⏳ Comes as Request</span>
+                    {% endif %}
+                  </a>
                 </td>
                 <td style="text-align:right;">
                   <a href="{% url 'inquiries' %}?staff={{ item.user.pk }}" class="btn-icon" title="View Assigned Customers">
@@ -71,7 +81,16 @@
                 <code>{{ item.user.username }}</code> · {{ item.profile.phone|default:"—" }}
               </div>
             </div>
-            <span class="badge badge-completed">{{ item.assigned }} customers</span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+              <span class="badge badge-completed">{{ item.assigned }} customers</span>
+              <a href="{% url 'staff_toggle_loan_permission' item.user.pk %}" style="text-decoration:none;">
+                {% if item.profile.can_issue_loan %}
+                  <span class="badge badge-active">✓ Direct Issue</span>
+                {% else %}
+                  <span class="badge badge-warning">⏳ Comes as Request</span>
+                {% endif %}
+              </a>
+            </div>
           </div>
 
           <div class="m-card-footer" style="display:flex;gap:6px;justify-content:flex-end;">

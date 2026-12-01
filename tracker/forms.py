@@ -1,6 +1,7 @@
 """
 Forms for Customer, Loan, and Staff Management.
 """
+import re
 from django import forms
 from django.contrib.auth.models import User
 from .models import Customer, Loan, UserProfile
@@ -13,7 +14,12 @@ class CustomerForm(forms.ModelForm):
         fields = ['name', 'phone', 'email', 'address', 'pan_card_doc', 'aadhaar_card_doc', 'utility_bill_doc']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter full name', 'data-i18n-ph': 'ph_name'}),
-            'phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter phone number', 'data-i18n-ph': 'ph_phone'}),
+            'phone': forms.TextInput(attrs={
+                'type': 'tel', 'class': 'form-control', 'placeholder': '10-digit phone number',
+                'data-i18n-ph': 'ph_phone', 'maxlength': '10', 'pattern': '[0-9]{10}',
+                'inputmode': 'numeric', 'oninput': "this.value=this.value.replace(/[^0-9]/g,'').slice(0,10)",
+                'title': 'Enter a valid 10-digit phone number',
+            }),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email address (optional)', 'data-i18n-ph': 'ph_email'}),
             'address': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Full address', 'data-i18n-ph': 'ph_address'}),
             'pan_card_doc': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*,.pdf'}),
@@ -25,6 +31,14 @@ class CustomerForm(forms.ModelForm):
             'aadhaar_card_doc': 'Aadhaar Card (Mandatory)',
             'utility_bill_doc': 'Recent Utility Bill (Electricity, water, or piped gas within 2–3 months)',
         }
+
+    def clean_phone(self):
+        phone = re.sub(r'\D', '', self.cleaned_data.get('phone', ''))
+        if len(phone) == 12 and phone.startswith('91'):
+            phone = phone[2:]
+        if not re.fullmatch(r'\d{10}', phone):
+            raise forms.ValidationError('Please enter a valid 10-digit phone number.')
+        return phone
 
 
 class LoanForm(forms.ModelForm):
@@ -43,12 +57,12 @@ class LoanForm(forms.ModelForm):
         ]
         widgets = {
             'gross_principal': forms.NumberInput(attrs={
-                'class': 'form-control', 'min': '100', 'step': '100',
+                'class': 'form-control', 'min': '100', 'max': '100000', 'step': '100',
                 'id': 'id_gross_principal', 'placeholder': '10000',
                 'oninput': 'calcThavanai()'
             }),
             'net_proceeds': forms.NumberInput(attrs={
-                'class': 'form-control', 'min': '100', 'step': '100',
+                'class': 'form-control', 'min': '100', 'max': '100000', 'step': '100',
                 'id': 'id_net_proceeds', 'placeholder': '8000',
                 'style': 'font-weight:700;color:var(--teal);',
                 'oninput': 'calcThavanaiFromNet()'
@@ -80,13 +94,32 @@ class LoanForm(forms.ModelForm):
         gross = cleaned_data.get('gross_principal')
         net = cleaned_data.get('net_proceeds')
 
+        if gross is not None:
+            if gross <= 0:
+                self.add_error('gross_principal', 'Gross Principal must be greater than 0.')
+            elif gross > 100000:
+                self.add_error('gross_principal', 'Gross Principal cannot exceed ₹1,00,000.')
+
         if gross and net:
-            if net > gross:
-                self.add_error('net_proceeds', 'Cash Disbursed cannot exceed Gross Principal.')
+            max_net = round(float(gross) * 0.95, 2)
+            if float(net) > max_net:
+                self.add_error(
+                    'net_proceeds',
+                    f'Cash Disbursed cannot exceed 95% of Gross Principal (max ₹{max_net:,.0f}; minimum 5% upfront interest).'
+                )
             else:
                 upfront = gross - net
                 rate = round((float(upfront) / float(gross)) * 100.0, 2)
                 cleaned_data['interest_rate'] = rate
+
+        count = cleaned_data.get('installment_count')
+        if gross and count and count > 0:
+            if (float(gross) / int(count)) < 100:
+                max_inst = max(1, min(365, int(float(gross) // 100)))
+                self.add_error(
+                    'installment_count',
+                    f'Per Installment Amount must be at least ₹100 (max {max_inst} installments for ₹{float(gross):,.0f}).'
+                )
         return cleaned_data
 
 
@@ -98,7 +131,11 @@ class StaffForm(forms.Form):
     )
     phone = forms.CharField(
         max_length=15, required=False,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Phone number', 'data-i18n-ph': 'ph_phone'})
+        widget=forms.TextInput(attrs={
+            'type': 'tel', 'class': 'form-control', 'placeholder': '10-digit phone number',
+            'data-i18n-ph': 'ph_phone', 'maxlength': '10', 'pattern': '[0-9]{10}',
+            'inputmode': 'numeric', 'oninput': "this.value=this.value.replace(/[^0-9]/g,'').slice(0,10)",
+        })
     )
     email = forms.EmailField(
         required=False,
@@ -111,6 +148,10 @@ class StaffForm(forms.Form):
     password = forms.CharField(
         min_length=4,
         widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Password', 'data-i18n-ph': 'ph_password'})
+    )
+    can_issue_loan = forms.BooleanField(
+        required=False, initial=True,
+        widget=forms.CheckboxInput(attrs={'style': 'width:18px;height:18px;accent-color:var(--teal);'})
     )
 
     def clean_username(self):
@@ -127,6 +168,10 @@ class StaffEditForm(forms.Form):
     email = forms.EmailField(required=False, widget=forms.EmailInput(attrs={'class': 'form-control'}))
     username = forms.CharField(max_length=30, widget=forms.TextInput(attrs={'class': 'form-control'}))
     password = forms.CharField(required=False, min_length=4, widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Leave blank to keep unchanged'}))
+    can_issue_loan = forms.BooleanField(
+        required=False, initial=True,
+        widget=forms.CheckboxInput(attrs={'style': 'width:18px;height:18px;accent-color:var(--teal);'})
+    )
 
     def __init__(self, *args, user_id=None, **kwargs):
         super().__init__(*args, **kwargs)

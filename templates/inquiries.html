@@ -47,7 +47,7 @@
       <!-- 1. Gross Principal Input -->
       <div class="form-group">
         <label data-i18n="lbl_gross_principal">Gross Principal (₹) *</label>
-        <input type="number" name="gross" id="inq_gross" class="form-control" value="{{ gross|floatformat:0 }}" min="500" step="100" required oninput="onGrossChange()">
+        <input type="number" name="gross" id="inq_gross" class="form-control" value="{{ gross|floatformat:0 }}" min="500" max="100000" step="100" required oninput="onGrossChange()">
       </div>
 
       <!-- 2. Cash Disbursed Input (Primary field instead of upfront interest) -->
@@ -61,7 +61,7 @@
             <button type="button" class="btn btn-sm btn-outline" style="padding:1px 6px;font-size:0.7rem;" onclick="setDisbursedPct(75)">75%</button>
           </div>
         </div>
-        <input type="number" name="net" id="inq_net" class="form-control" value="{{ net_proceeds|floatformat:0 }}" min="100" step="100" required style="font-weight:700;color:var(--teal);" oninput="onNetChange()">
+        <input type="number" name="net" id="inq_net" class="form-control" value="{{ net_proceeds|floatformat:0 }}" min="100" max="95000" step="100" required style="font-weight:700;color:var(--teal);" oninput="onNetChange()">
         <input type="hidden" name="rate" id="inq_rate" value="{{ interest_rate }}">
         <div style="font-size:0.73rem;color:var(--text-muted);margin-top:2px;">
           <span data-i18n="lbl_upfront_interest">Upfront Interest Deducted</span>: <strong style="color:var(--danger)" id="disp_interest_deducted">{{ upfront_interest|inr }}</strong> (<span id="disp_rate_pct">{{ interest_rate }}</span>%)
@@ -81,7 +81,7 @@
 
       <div class="form-group">
         <label data-i18n="lbl_installment_count">Total Installments *</label>
-        <input type="number" name="count" id="inq_count" class="form-control" value="{{ installment_count }}" min="1" max="500" required oninput="recalcLive()">
+        <input type="number" name="count" id="inq_count" class="form-control" value="{{ installment_count }}" min="1" max="365" required oninput="recalcLive()">
       </div>
     </div>
 
@@ -262,16 +262,34 @@ function setDisbursedPct(pct) {
 }
 
 function onGrossChange() {
-  const gross = parseFloat(document.getElementById('inq_gross').value) || 0;
-  const rate = parseFloat(document.getElementById('inq_rate').value) || 20;
-  const net = Math.round(gross - (gross * rate / 100));
+  const grossEl = document.getElementById('inq_gross');
+  let gross = parseFloat(grossEl.value) || 0;
+  if (gross > 100000) {
+    gross = 100000;
+    grossEl.value = 100000;
+  }
+  const rate = Math.max(5, parseFloat(document.getElementById('inq_rate').value) || 20);
+  let net = Math.round(gross - (gross * rate / 100));
+  const maxNet = Math.floor(gross * 0.95);
+  if (gross > 0 && net > maxNet) net = maxNet;
   document.getElementById('inq_net').value = net;
   recalcLive();
 }
 
 function onNetChange() {
-  const gross = parseFloat(document.getElementById('inq_gross').value) || 0;
-  const net = parseFloat(document.getElementById('inq_net').value) || 0;
+  const grossEl = document.getElementById('inq_gross');
+  const netEl = document.getElementById('inq_net');
+  let gross = parseFloat(grossEl.value) || 0;
+  if (gross > 100000) {
+    gross = 100000;
+    grossEl.value = 100000;
+  }
+  let net = parseFloat(netEl.value) || 0;
+  const maxNet = Math.floor(gross * 0.95);
+  if (gross > 0 && net > maxNet) {
+    net = maxNet;
+    netEl.value = net;
+  }
   if (gross > 0) {
     const upfront = Math.max(0, gross - net);
     const rate = ((upfront / gross) * 100).toFixed(1);
@@ -298,9 +316,28 @@ function formatINR(val) {
 }
 
 function recalcLive() {
-  const gross = parseFloat(document.getElementById('inq_gross').value) || 0;
-  const net = parseFloat(document.getElementById('inq_net').value) || 0;
-  const count = parseInt(document.getElementById('inq_count').value) || 1;
+  const grossEl = document.getElementById('inq_gross');
+  const netEl = document.getElementById('inq_net');
+  const countEl = document.getElementById('inq_count');
+
+  let gross = parseFloat(grossEl.value) || 0;
+  if (gross > 100000) {
+    gross = 100000;
+    grossEl.value = 100000;
+  }
+  let net = parseFloat(netEl.value) || 0;
+  const maxNet = Math.floor(gross * 0.95);
+  if (gross > 0 && net > maxNet) {
+    net = maxNet;
+    netEl.value = net;
+  }
+  let count = parseInt(countEl.value) || 1;
+  const maxCount = gross >= 100 ? Math.min(365, Math.floor(gross / 100)) : 1;
+  countEl.max = maxCount;
+  if (count > maxCount) {
+    count = maxCount;
+    countEl.value = maxCount;
+  }
   const freq = document.getElementById('inq_freq').value || 'daily';
   const startDateStr = document.getElementById('inq_start_date').value;
 

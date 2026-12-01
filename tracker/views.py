@@ -322,14 +322,20 @@ def loan_create(request):
         if is_new_customer:
             # Create the customer first
             name = request.POST.get('new_customer_name', '').strip()
-            phone = request.POST.get('new_customer_phone', '').strip()
+            raw_phone = request.POST.get('new_customer_phone', '').strip()
+            phone = ''.join(ch for ch in raw_phone if ch.isdigit())
+            if len(phone) == 12 and phone.startswith('91'):
+                phone = phone[2:]
             email = request.POST.get('new_customer_email', '').strip()
             address = request.POST.get('new_customer_address', '').strip()
 
-            if not name or not phone:
-                messages.error(request, 'Customer name and phone number are required.')
+            if not name or len(phone) != 10:
+                messages.error(request, 'Customer name and a valid 10-digit phone number are required.')
                 form = LoanForm(request.POST)
-                return render(request, 'loans/form.html', {'form': form, 'title': 'Create New Loan'})
+                customers = _get_customers(request)
+                return render(request, 'loans/form.html', {
+                    'form': form, 'title': 'Create New Loan', 'customers': customers
+                })
 
             customer = Customer.objects.create(name=name, phone=phone, email=email, address=address)
         else:
@@ -340,6 +346,34 @@ def loan_create(request):
         if form.is_valid():
             loan = form.save(commit=False)
             loan.customer = customer
+            if request.user.profile.role != 'admin':
+                loan.assigned_staff = request.user
+
+            # If employee is not permitted to issue loans directly, submit as LoanRequest for admin approval
+            if request.user.profile.role != 'admin' and not request.user.profile.can_issue_loan:
+                staff_name = request.user.get_full_name() or request.user.username
+                req_obj = LoanRequest.objects.create(
+                    customer_name=customer.name,
+                    phone=customer.phone,
+                    email=customer.email,
+                    address=customer.address or '',
+                    requested_amount=loan.gross_principal,
+                    frequency=loan.frequency,
+                    pan_card_doc=customer.pan_card_doc,
+                    aadhaar_card_doc=customer.aadhaar_card_doc,
+                    utility_bill_doc=customer.utility_bill_doc,
+                    has_pan_card=bool(customer.pan_card_doc),
+                    has_aadhaar_card=bool(customer.aadhaar_card_doc),
+                    has_utility_bill=bool(customer.utility_bill_doc),
+                    status='pending',
+                    notes=f"Submitted by staff: {staff_name} (Cash Disbursed: ₹{loan.net_proceeds:,.0f}, {loan.installment_count} installments, Start: {loan.start_date})",
+                )
+                messages.info(
+                    request,
+                    f'Loan request {req_obj.request_id} (₹{loan.gross_principal:,.0f}) submitted for Admin approval.'
+                )
+                return redirect('loan_request_list')
+
             loan.save()
 
             # Generate Installment Schedule
@@ -434,10 +468,14 @@ def loan_detail(request, pk):
 @login_required
 def loan_edit(request, pk):
     loan = get_object_or_404(Loan, pk=pk)
+    orig_assigned_staff = loan.assigned_staff
     if request.method == 'POST':
         form = LoanForm(request.POST, instance=loan)
         if form.is_valid():
-            form.save()
+            updated_loan = form.save(commit=False)
+            if request.user.profile.role != 'admin':
+                updated_loan.assigned_staff = orig_assigned_staff or request.user
+            updated_loan.save()
             messages.success(request, f'Loan {loan.loan_id} updated.')
             return redirect('loan_detail', pk=pk)
     else:
@@ -853,19 +891,28 @@ def inquiries(request):
         gross = float(request.GET.get('gross', 10000))
     except (ValueError, TypeError):
         gross = 10000.0
+    if gross > 100000:
+        gross = 100000.0
+    elif gross < 100:
+        gross = 100.0
 
+    max_net = round(gross * 0.95, 2)
     if request.GET.get('net'):
         try:
             net_proceeds = float(request.GET.get('net'))
+            if net_proceeds > max_net:
+                net_proceeds = max_net
+            elif net_proceeds < 0:
+                net_proceeds = 0.0
             upfront_interest = max(0.0, round(gross - net_proceeds, 2))
-            interest_rate = round((upfront_interest / gross) * 100.0, 2) if gross > 0 else 0.0
+            interest_rate = round((upfront_interest / gross) * 100.0, 2) if gross > 0 else 5.0
         except (ValueError, TypeError):
             net_proceeds = round(gross * 0.8, 2)
             upfront_interest = round(gross - net_proceeds, 2)
             interest_rate = 20.0
     elif request.GET.get('rate'):
         try:
-            interest_rate = float(request.GET.get('rate'))
+            interest_rate = max(5.0, float(request.GET.get('rate')))
             upfront_interest = round((gross * interest_rate) / 100.0, 2)
             net_proceeds = max(0.0, round(gross - upfront_interest, 2))
         except (ValueError, TypeError):
@@ -884,12 +931,15 @@ def inquiries(request):
     default_counts = {'daily': 100, 'weekly': 10, 'monthly': 5}
     default_count = default_counts.get(frequency, 100)
 
+    max_count = min(365, max(1, int(gross // 100)))
     try:
-        installment_count = int(request.GET.get('count', default_count))
+        installment_count = int(request.GET.get('count', min(default_count, max_count)))
         if installment_count <= 0:
-            installment_count = default_count
+            installment_count = min(default_count, max_count)
+        elif installment_count > max_count:
+            installment_count = max_count
     except (ValueError, TypeError):
-        installment_count = default_count
+        installment_count = min(default_count, max_count)
 
     start_date_str = request.GET.get('start_date', '')
     if start_date_str:
@@ -959,19 +1009,28 @@ def inquiry_pdf(request):
         gross = float(request.GET.get('gross', 10000))
     except (ValueError, TypeError):
         gross = 10000.0
+    if gross > 100000:
+        gross = 100000.0
+    elif gross < 100:
+        gross = 100.0
 
+    max_net = round(gross * 0.95, 2)
     if request.GET.get('net'):
         try:
             net_proceeds = float(request.GET.get('net'))
+            if net_proceeds > max_net:
+                net_proceeds = max_net
+            elif net_proceeds < 0:
+                net_proceeds = 0.0
             upfront_interest = max(0.0, round(gross - net_proceeds, 2))
-            interest_rate = round((upfront_interest / gross) * 100.0, 2) if gross > 0 else 0.0
+            interest_rate = round((upfront_interest / gross) * 100.0, 2) if gross > 0 else 5.0
         except (ValueError, TypeError):
             net_proceeds = round(gross * 0.8, 2)
             upfront_interest = round(gross - net_proceeds, 2)
             interest_rate = 20.0
     elif request.GET.get('rate'):
         try:
-            interest_rate = float(request.GET.get('rate'))
+            interest_rate = max(5.0, float(request.GET.get('rate')))
             upfront_interest = round((gross * interest_rate) / 100.0, 2)
             net_proceeds = max(0.0, round(gross - upfront_interest, 2))
         except (ValueError, TypeError):
@@ -990,12 +1049,15 @@ def inquiry_pdf(request):
     default_counts = {'daily': 100, 'weekly': 10, 'monthly': 5}
     default_count = default_counts.get(frequency, 100)
 
+    max_count = min(365, max(1, int(gross // 100)))
     try:
-        installment_count = int(request.GET.get('count', default_count))
+        installment_count = int(request.GET.get('count', min(default_count, max_count)))
         if installment_count <= 0:
-            installment_count = default_count
+            installment_count = min(default_count, max_count)
+        elif installment_count > max_count:
+            installment_count = max_count
     except (ValueError, TypeError):
-        installment_count = default_count
+        installment_count = min(default_count, max_count)
 
     start_date_str = request.GET.get('start_date', '')
     if start_date_str:
@@ -1295,7 +1357,10 @@ def staff_add(request):
                 last_name=' '.join(parts[1:]) if len(parts) > 1 else '',
                 email=d.get('email', ''),
             )
-            UserProfile.objects.create(user=user, role='employee', phone=d.get('phone', ''))
+            UserProfile.objects.create(
+                user=user, role='employee', phone=d.get('phone', ''),
+                can_issue_loan=d.get('can_issue_loan', True)
+            )
             messages.success(request, f'Staff "{d["name"]}" added.')
             return redirect('staff_list')
     else:
@@ -1322,6 +1387,7 @@ def staff_edit(request, pk):
                 user.set_password(d['password'])
             user.save()
             profile.phone = d.get('phone', '')
+            profile.can_issue_loan = d.get('can_issue_loan', False)
             profile.save()
             messages.success(request, f'Staff "{d["name"]}" updated.')
             return redirect('staff_list')
@@ -1331,9 +1397,23 @@ def staff_edit(request, pk):
             'phone': profile.phone,
             'email': user.email,
             'username': user.username,
+            'can_issue_loan': profile.can_issue_loan,
         }, user_id=pk)
 
     return render(request, 'staff/form.html', {'form': form, 'title': 'Edit Staff', 'editing': True})
+
+
+@login_required
+@admin_required
+def staff_toggle_loan_permission(request, pk):
+    """Toggle whether an employee can issue loans directly or must submit as a Loan Request."""
+    user = get_object_or_404(User, pk=pk, profile__role='employee')
+    profile = user.profile
+    profile.can_issue_loan = not profile.can_issue_loan
+    profile.save(update_fields=['can_issue_loan'])
+    mode_label = 'Direct Loan Issue Allowed' if profile.can_issue_loan else 'Approval Required (Loan Request)'
+    messages.success(request, f'{user.get_full_name() or user.username}: {mode_label}.')
+    return redirect('staff_list')
 
 
 @login_required

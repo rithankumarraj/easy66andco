@@ -21,6 +21,10 @@ class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     phone = models.CharField(max_length=15, blank=True, default='')
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='employee')
+    can_issue_loan = models.BooleanField(
+        default=True,
+        help_text='Allow direct loan issuance; if disabled, staff submissions go to Loan Requests for admin approval.'
+    )
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.role})"

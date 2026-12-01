@@ -5,7 +5,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="card" style="max-width:760px;margin:0 auto;">
+<div class="card" style="width:100%;">
   <div class="card-header-row">
     <div>
       <h3 class="card-title" data-i18n="{% if editing %}btn_edit{% else %}btn_create_loan{% endif %}">{{ title }}</h3>
@@ -20,6 +20,13 @@
     {% csrf_token %}
     <input type="hidden" name="is_new_customer" id="is_new_customer" value="0">
 
+    {% if not editing and request.user.profile.role != 'admin' and not request.user.profile.can_issue_loan %}
+      <div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:var(--radius-sm);padding:10px 14px;font-size:0.84rem;display:flex;align-items:center;gap:8px;">
+        <span class="material-symbols-outlined" style="font-size:18px;color:#d97706;">pending_actions</span>
+        <span><strong>Approval Required:</strong> Loans you submit will be sent to <strong>Loan Requests</strong> for Admin approval.</span>
+      </div>
+    {% endif %}
+
     {% if not editing %}
       <!-- Borrower Selection Tabs: Existing Customer vs New Customer -->
       <div style="display:flex;gap:8px;background:#f1f5f9;padding:4px;border-radius:var(--radius-sm);margin-bottom:4px;">
@@ -33,10 +40,51 @@
         </button>
       </div>
 
-      <!-- Mode 1: Select Existing Customer -->
-      <div id="existingCustomerSection" class="form-group">
+      <!-- Mode 1: Select Existing Customer (with Dynamic Search) -->
+      <div id="existingCustomerSection" class="form-group" style="position:relative;">
         <label data-i18n="lbl_select_existing">Select Existing Customer *</label>
-        <select name="customer" id="id_customer_select" class="form-control" required>
+
+        <div style="position:relative;display:flex;align-items:center;">
+          <span class="material-symbols-outlined" style="position:absolute;left:10px;font-size:18px;color:var(--text-muted);pointer-events:none;">search</span>
+          <input type="text" id="customerSearchInput" class="form-control"
+            placeholder="Search by name, phone number, or customer ID..."
+            style="padding-left:34px;padding-right:34px;"
+            autocomplete="off"
+            onfocus="openCustomerDropdown()"
+            oninput="filterCustomerOptions()">
+          <button type="button" id="clearCustomerBtn" onclick="clearCustomerSelection()"
+            title="Clear selection"
+            style="display:none;position:absolute;right:8px;background:none;border:none;cursor:pointer;color:var(--text-muted);padding:2px;line-height:1;">
+            <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+          </button>
+        </div>
+
+        <!-- Dynamic Search Results Dropdown -->
+        <div id="customerDropdown" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#ffffff;border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:0 8px 20px rgba(0,0,0,0.12);max-height:240px;overflow-y:auto;z-index:200;">
+          {% for c in customers %}
+            <div class="cust-search-option"
+              data-id="{{ c.pk }}"
+              data-label="{{ c.name }} — {{ c.phone }} (#{{ c.customer_id }})"
+              data-search="{{ c.name|lower }} {{ c.phone|lower }} {{ c.customer_id|lower }}"
+              onclick="selectCustomerOption(this)"
+              style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.86rem;">
+              <div>
+                <strong style="color:var(--text-dark);">{{ c.name }}</strong>
+                <span style="color:var(--text-muted);font-size:0.8rem;margin-left:6px;">{{ c.phone }}</span>
+              </div>
+              <span style="font-size:0.75rem;font-weight:700;background:#f1f5f9;color:var(--primary);padding:2px 7px;border-radius:4px;font-family:monospace;">#{{ c.customer_id }}</span>
+            </div>
+          {% empty %}
+            <div style="padding:14px;text-align:center;color:var(--text-muted);font-size:0.84rem;">No customers available.</div>
+          {% endfor %}
+          <div id="custNoMatch" style="display:none;padding:14px;text-align:center;color:var(--text-muted);font-size:0.84rem;">
+            No matching customer found.
+          </div>
+        </div>
+
+        <!-- Hidden synced select for form submission & native validation -->
+        <select name="customer" id="id_customer_select" required tabindex="-1"
+          style="position:absolute;opacity:0;pointer-events:none;height:1px;width:1px;bottom:0;left:0;">
           <option value="">— Select an Existing Customer —</option>
           {% for c in customers %}
             <option value="{{ c.pk }}" {% if selected_customer_id == c.pk %}selected{% endif %}>
@@ -56,7 +104,11 @@
           </div>
           <div class="form-group">
             <label data-i18n="lbl_phone">Phone Number *</label>
-            <input type="text" name="new_customer_phone" id="new_customer_phone" class="form-control" placeholder="Enter phone number" data-i18n-ph="ph_phone">
+            <input type="tel" name="new_customer_phone" id="new_customer_phone" class="form-control"
+              placeholder="10-digit phone number" data-i18n-ph="ph_phone"
+              maxlength="10" pattern="[0-9]{10}" inputmode="numeric"
+              oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,10)"
+              title="Enter a valid 10-digit phone number">
           </div>
         </div>
         <div class="form-grid" style="margin-top:8px;">
@@ -133,11 +185,18 @@
         {{ form.start_date }}
         {{ form.start_date.errors }}
       </div>
+      {% if request.user.profile.role == 'admin' %}
       <div class="form-group">
         <label data-i18n="lbl_assign_staff">Assign to Staff</label>
         {{ form.assigned_staff }}
         {{ form.assigned_staff.errors }}
       </div>
+      {% else %}
+      <div class="form-group">
+        <label data-i18n="lbl_assign_staff">Assigned Staff</label>
+        <input type="text" class="form-control" value="{{ form.instance.assigned_staff.get_full_name|default:form.instance.assigned_staff|default:request.user.get_full_name|default:request.user.username }}" readonly style="background:#f8fafc;color:var(--text-muted);font-weight:600;">
+      </div>
+      {% endif %}
     </div>
 
     {% if editing %}
@@ -152,7 +211,11 @@
       <a href="{% url 'loan_list' %}" class="btn btn-outline" data-i18n="btn_cancel">Cancel</a>
       <button type="submit" class="btn btn-teal">
         <span class="material-symbols-outlined">save</span>
-        <span data-i18n="btn_save_loan">Issue & Save Loan</span>
+        {% if not editing and request.user.profile.role != 'admin' and not request.user.profile.can_issue_loan %}
+          <span>Submit Loan Request</span>
+        {% else %}
+          <span data-i18n="btn_save_loan">Issue & Save Loan</span>
+        {% endif %}
       </button>
     </div>
   </form>
@@ -161,6 +224,94 @@
 
 {% block extra_scripts %}
 <script>
+  function openCustomerDropdown() {
+    const dd = document.getElementById('customerDropdown');
+    if (dd) {
+      dd.style.display = 'block';
+      filterCustomerOptions();
+    }
+  }
+
+  function filterCustomerOptions() {
+    const input = document.getElementById('customerSearchInput');
+    const dd = document.getElementById('customerDropdown');
+    const clearBtn = document.getElementById('clearCustomerBtn');
+    const select = document.getElementById('id_customer_select');
+    if (!input || !dd) return;
+
+    dd.style.display = 'block';
+    const term = input.value.trim().toLowerCase();
+    if (clearBtn) clearBtn.style.display = term ? 'block' : 'none';
+
+    // If user edits the text manually after selecting, clear the hidden select value until they pick again
+    if (select && select.value) {
+      const selOpt = select.options[select.selectedIndex];
+      if (selOpt && input.value !== selOpt.text.trim()) {
+        select.value = '';
+      }
+    }
+
+    let visible = 0;
+    dd.querySelectorAll('.cust-search-option').forEach(function (opt) {
+      const hay = opt.getAttribute('data-search') || '';
+      const match = !term || hay.indexOf(term) !== -1;
+      opt.style.display = match ? 'flex' : 'none';
+      if (match) visible++;
+    });
+
+    const noMatch = document.getElementById('custNoMatch');
+    if (noMatch) noMatch.style.display = visible === 0 ? 'block' : 'none';
+  }
+
+  function selectCustomerOption(el) {
+    const id = el.getAttribute('data-id');
+    const label = el.getAttribute('data-label');
+    const select = document.getElementById('id_customer_select');
+    const input = document.getElementById('customerSearchInput');
+    const dd = document.getElementById('customerDropdown');
+    const clearBtn = document.getElementById('clearCustomerBtn');
+
+    if (select) select.value = id;
+    if (input) input.value = label;
+    if (dd) dd.style.display = 'none';
+    if (clearBtn) clearBtn.style.display = 'block';
+  }
+
+  function clearCustomerSelection() {
+    const select = document.getElementById('id_customer_select');
+    const input = document.getElementById('customerSearchInput');
+    const clearBtn = document.getElementById('clearCustomerBtn');
+    if (select) select.value = '';
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    if (clearBtn) clearBtn.style.display = 'none';
+    openCustomerDropdown();
+  }
+
+  document.addEventListener('click', function (e) {
+    const sec = document.getElementById('existingCustomerSection');
+    const dd = document.getElementById('customerDropdown');
+    if (sec && dd && !sec.contains(e.target)) {
+      dd.style.display = 'none';
+    }
+  });
+
+  // Pre-fill search box if a customer is pre-selected (e.g., from Customer Detail or Loan Request)
+  document.addEventListener('DOMContentLoaded', function () {
+    const select = document.getElementById('id_customer_select');
+    const input = document.getElementById('customerSearchInput');
+    const clearBtn = document.getElementById('clearCustomerBtn');
+    if (select && select.value && input) {
+      const selOpt = select.options[select.selectedIndex];
+      if (selOpt) {
+        input.value = selOpt.text.trim();
+        if (clearBtn) clearBtn.style.display = 'block';
+      }
+    }
+  });
+
   function switchCustomerMode(mode) {
     const isNew = mode === 'new';
     document.getElementById('is_new_customer').value = isNew ? '1' : '0';
@@ -203,13 +354,27 @@
 
     if (!grossInput || !netInput) return;
 
-    const gross = parseFloat(grossInput.value) || 0;
+    let gross = parseFloat(grossInput.value) || 0;
+    if (gross > 100000) {
+      gross = 100000;
+      grossInput.value = 100000;
+    }
+    const maxNet = Math.floor(gross * 0.95);
     let net = parseFloat(netInput.value);
     if (isNaN(net) || net <= 0) {
       net = Math.round(gross * 0.8);
       netInput.value = net;
+    } else if (gross > 0 && net > maxNet) {
+      net = maxNet;
+      netInput.value = net;
     }
-    const count = parseInt(countInput.value) || 1;
+    let count = parseInt(countInput.value) || 1;
+    const maxCount = gross >= 100 ? Math.min(365, Math.floor(gross / 100)) : 1;
+    countInput.max = maxCount;
+    if (count > maxCount) {
+      count = maxCount;
+      countInput.value = maxCount;
+    }
     const freq = freqInput ? freqInput.value : 'daily';
 
     const upfront = Math.max(0, Math.round(gross - net));

@@ -65,4 +65,5 @@ urlpatterns = [
     path('staff/add/', views.staff_add, name='staff_add'),
     path('staff/<int:pk>/edit/', views.staff_edit, name='staff_edit'),
     path('staff/<int:pk>/delete/', views.staff_delete, name='staff_delete'),
+    path('staff/<int:pk>/toggle-loan-permission/', views.staff_toggle_loan_permission, name='staff_toggle_loan_permission'),
 ]
