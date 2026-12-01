@@ -249,7 +249,7 @@
   <div class="card-header-row" style="flex-wrap:wrap;gap:10px;">
     <div>
       <h3 class="card-title" data-i18n="lbl_collection_records">Collection Records</h3>
-      <div class="card-subtitle">
+      <div class="card-subtitle mobile-show-desc">
         Showing {{ collections|length }} collection receipts · Filtered Total: <strong style="color:var(--teal);">{{ filtered_total|inr }}</strong>
       </div>
     </div>
@@ -318,12 +318,12 @@
 
     <div class="form-group filter-date-col" style="min-width:130px;">
       <label data-i18n="lbl_from_date">From Date</label>
-      <input type="date" name="from" value="{{ from_date }}" class="form-control">
+      <input type="date" name="from" value="{{ from_date }}" class="form-control" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}">
     </div>
 
     <div class="form-group filter-date-col" style="min-width:130px;">
       <label data-i18n="lbl_to_date">To Date</label>
-      <input type="date" name="to" value="{{ to_date }}" class="form-control">
+      <input type="date" name="to" value="{{ to_date }}" class="form-control" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}">
     </div>
 
     <div class="filter-inline-row" style="display:flex;gap:8px;align-items:flex-end;flex:1;min-width:180px;">

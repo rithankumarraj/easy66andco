@@ -861,6 +861,23 @@ body{
     display:none !important;
   }
 
+  .card-subtitle.mobile-show-desc{
+    display:block !important;
+    font-size:0.78rem !important;
+    margin-top:2px !important;
+  }
+
+  input[type="date"].form-control{
+    min-height:38px;
+    padding-right:6px;
+  }
+
+  input[type="date"].form-control::-webkit-calendar-picker-indicator{
+    cursor:pointer;
+    padding:4px;
+    margin-left:2px;
+  }
+
   .btn-corner{
     margin-left:auto !important;
     flex-shrink:0 !important;
