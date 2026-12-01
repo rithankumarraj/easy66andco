@@ -188,18 +188,22 @@
               </td>
               <td style="text-align:right;">
                 <div style="display:inline-flex;gap:6px;align-items:center;">
-                  <a href="{% url 'loan_request_convert' req.pk %}" class="btn btn-teal btn-sm" title="Convert to Customer & Issue Loan">
-                    <span class="material-symbols-outlined" style="font-size:15px;">check_circle</span> <span data-i18n="btn_issue_loan">Issue Loan</span>
-                  </a>
+                  {% if request.user.profile.role == 'admin' or request.user.profile.can_issue_loan %}
+                    <a href="{% url 'loan_request_convert' req.pk %}" class="btn btn-teal btn-sm" title="Convert to Customer & Issue Loan">
+                      <span class="material-symbols-outlined" style="font-size:15px;">check_circle</span> <span data-i18n="btn_issue_loan">Issue Loan</span>
+                    </a>
 
-                  {% if req.status == 'pending' %}
-                    <form method="POST" action="{% url 'loan_request_status_update' req.pk %}" style="display:inline;">
-                      {% csrf_token %}
-                      <input type="hidden" name="status" value="rejected">
-                      <button type="submit" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger);" title="Reject Request" data-i18n="btn_reject">
-                        Reject
-                      </button>
-                    </form>
+                    {% if req.status == 'pending' %}
+                      <form method="POST" action="{% url 'loan_request_status_update' req.pk %}" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="status" value="rejected">
+                        <button type="submit" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger);" title="Reject Request" data-i18n="btn_reject">
+                          Reject
+                        </button>
+                      </form>
+                    {% endif %}
+                  {% else %}
+                    <span class="badge" style="background:#f1f5f9;color:#64748b;">Admin Approval Required</span>
                   {% endif %}
                 </div>
               </td>
@@ -324,17 +328,21 @@
 
       <!-- Actions Row: Issue Loan / Reject -->
       <div style="display:flex;gap:8px;margin-top:2px;padding-top:4px;">
-        <a href="{% url 'loan_request_convert' req.pk %}" class="btn btn-teal btn-sm" style="flex:1;justify-content:center;height:38px;font-weight:700;text-decoration:none;">
-          <span class="material-symbols-outlined" style="font-size:16px;">check_circle</span> <span data-i18n="btn_issue_loan">Issue Loan</span>
-        </a>
-        {% if req.status == 'pending' %}
-          <form method="POST" action="{% url 'loan_request_status_update' req.pk %}" style="display:inline;">
-            {% csrf_token %}
-            <input type="hidden" name="status" value="rejected">
-            <button type="submit" class="btn btn-outline btn-sm" style="height:38px;color:var(--danger);border-color:var(--danger);padding:0 14px;" title="Reject Request" data-i18n="btn_reject">
-              Reject
-            </button>
-          </form>
+        {% if request.user.profile.role == 'admin' or request.user.profile.can_issue_loan %}
+          <a href="{% url 'loan_request_convert' req.pk %}" class="btn btn-teal btn-sm" style="flex:1;justify-content:center;height:38px;font-weight:700;text-decoration:none;">
+            <span class="material-symbols-outlined" style="font-size:16px;">check_circle</span> <span data-i18n="btn_issue_loan">Issue Loan</span>
+          </a>
+          {% if req.status == 'pending' %}
+            <form method="POST" action="{% url 'loan_request_status_update' req.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <input type="hidden" name="status" value="rejected">
+              <button type="submit" class="btn btn-outline btn-sm" style="height:38px;color:var(--danger);border-color:var(--danger);padding:0 14px;" title="Reject Request" data-i18n="btn_reject">
+                Reject
+              </button>
+            </form>
+          {% endif %}
+        {% else %}
+          <span class="badge" style="background:#f1f5f9;color:#64748b;width:100%;text-align:center;padding:8px;">Admin Approval Required</span>
         {% endif %}
       </div>
 

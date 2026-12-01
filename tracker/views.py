@@ -411,6 +411,13 @@ def loan_create(request):
                 )
 
             messages.success(request, f'Loan {loan.loan_id} (₹{loan.gross_principal:,.0f}) created for {customer.name}.')
+
+            # Remove converted LoanRequest so accepted/issued requests no longer show in Loan Requests
+            req_id = request.POST.get('req_id') or request.GET.get('req_id') or ''
+            if str(req_id).isdigit():
+                LoanRequest.objects.filter(pk=int(req_id)).delete()
+            LoanRequest.objects.filter(phone=customer.phone, status='approved').delete()
+
             return redirect('loan_detail', pk=loan.pk)
     else:
         initial = {
@@ -1766,6 +1773,11 @@ def loan_request_public(request):
 @login_required
 def loan_request_list(request):
     """Staff view to browse, review, and manage incoming loan applications."""
+    # Clean up any legacy 'approved' requests whose loan has already been issued
+    for app_req in LoanRequest.objects.filter(status='approved'):
+        if Loan.objects.filter(customer__phone=app_req.phone, created_at__gte=app_req.created_at).exists():
+            app_req.delete()
+
     status_filter = request.GET.get('status', '')
     q = request.GET.get('q', '').strip()
 
@@ -1798,6 +1810,9 @@ def loan_request_list(request):
 @login_required
 def loan_request_status_update(request, pk):
     """Quickly update request status to approved/rejected."""
+    if request.user.profile.role != 'admin' and not request.user.profile.can_issue_loan:
+        messages.error(request, 'You do not have permission to approve or reject loan requests. Contact Admin.')
+        return redirect('loan_request_list')
     req_obj = get_object_or_404(LoanRequest, pk=pk)
     if request.method == 'POST':
         new_status = request.POST.get('status', 'pending')
@@ -1814,6 +1829,9 @@ def loan_request_convert(request, pk):
     Converts approved LoanRequest into Customer and redirects to Create Loan page
     with amounts and frequency prefilled.
     """
+    if request.user.profile.role != 'admin' and not request.user.profile.can_issue_loan:
+        messages.error(request, 'You do not have permission to issue loans. Admin approval is required.')
+        return redirect('loan_request_list')
     req_obj = get_object_or_404(LoanRequest, pk=pk)
 
     # Check if customer already exists by phone
@@ -1846,7 +1864,7 @@ def loan_request_convert(request, pk):
         f"Borrower {customer.name} verified! Proceeding to configure Thavanai loan."
     )
     return redirect(
-        f"/loans/create/?customer_id={customer.pk}&gross={int(req_obj.requested_amount)}&frequency={req_obj.frequency}"
+        f"/loans/create/?customer_id={customer.pk}&gross={int(req_obj.requested_amount)}&frequency={req_obj.frequency}&req_id={req_obj.pk}"
     )
 
 
