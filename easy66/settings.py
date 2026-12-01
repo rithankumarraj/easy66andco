@@ -68,6 +68,7 @@ WSGI_APPLICATION = 'easy66.wsgi.application'
 
 # Database — using SQLite (copy to /tmp on Vercel serverless read-only filesystem)
 if os.environ.get('VERCEL'):
+    SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
     _tmp_db = Path('/tmp/db.sqlite3')
     _src_db = BASE_DIR / 'db.sqlite3'
     if not _tmp_db.exists() and _src_db.exists():
