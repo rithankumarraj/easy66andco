@@ -5,104 +5,90 @@
 
 {% block extra_head %}
 <style>
-  .thavanai-block {
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
+  .thavanai-note-sheet {
+    border: 2px solid #1e293b;
     border-radius: 10px;
     overflow: hidden;
-    margin-bottom: 16px;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    background: #ffffff;
   }
-  .thavanai-scroll {
+  .thavanai-note-scroll {
     width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
-  .thavanai-table {
+  .thavanai-note-table {
     width: 100%;
-    min-width: 920px;
+    min-width: 560px;
     border-collapse: collapse;
-    table-layout: fixed;
   }
-  .thavanai-table th,
-  .thavanai-table td {
-    border: 1px solid #cbd5e1;
-    text-align: center;
-    padding: 0;
-    vertical-align: middle;
-  }
-  .thavanai-row-label {
-    width: 120px;
-    background: #0d233a;
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 0.78rem;
-    padding: 10px 8px !important;
-    text-align: left !important;
-    position: sticky;
-    left: 0;
-    z-index: 2;
-  }
-  .thavanai-bal-cell {
+  .thavanai-note-table th {
     background: #f8fafc;
-    padding: 10px 4px !important;
+    color: #0f172a;
     font-weight: 800;
-    font-size: 0.85rem;
-    color: #0d233a;
+    font-size: 0.88rem;
+    padding: 12px 8px;
+    border: 1.5px solid #1e293b;
+    text-align: center;
   }
-  .thavanai-bal-cell.cleared {
-    background: #ecfdf5;
-    color: #059669;
+  .thavanai-note-table td {
+    border: 1.5px solid #334155;
+    padding: 4px 6px;
+    text-align: center;
+    vertical-align: middle;
+    height: 46px;
   }
-  .thavanai-inst-cell {
-    background: #eff6ff;
-    padding: 8px 4px !important;
-    font-size: 0.78rem;
-    color: #1e40af;
-    font-weight: 700;
+  .thavanai-num-cell {
+    width: 64px;
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: #0f172a;
+    background: #f8fafc;
   }
-  .thavanai-inst-num {
-    display: block;
-    font-size: 0.68rem;
-    color: #64748b;
-    font-weight: 600;
-    margin-bottom: 2px;
-  }
-  .thavanai-coll-cell {
-    background: #ffffff;
-    padding: 6px 4px !important;
-  }
-  .thavanai-input {
+  .thavanai-cell-input {
     width: 100%;
-    min-height: 40px;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 6px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
     text-align: center;
     font-size: 0.92rem;
-    font-weight: 800;
-    color: #0e7c6b;
-    background: #ffffff;
-    padding: 4px 2px;
-    transition: border-color 0.15s, background-color 0.15s;
+    font-weight: 700;
+    color: #0f172a;
+    padding: 2px 6px;
   }
-  .thavanai-input:focus {
+  .thavanai-cell-input:focus {
     outline: none;
     border-color: #0e7c6b;
     background: #f0fdf9;
   }
-  .thavanai-input.has-val {
-    border-color: #10b981;
-    background: #ecfdf5;
+  .thavanai-credit-input {
+    color: #0e7c6b;
+    font-weight: 800;
   }
-  .thavanai-input.is-partial {
-    border-color: #f59e0b;
-    background: #fffbeb;
-    color: #b45309;
+  .thavanai-bal-text {
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: #1e293b;
   }
-  .thavanai-input.is-extra {
-    border-color: #0284c7;
-    background: #f0f9ff;
-    color: #0369a1;
+  .thavanai-bal-text.cleared {
+    color: #059669;
+  }
+  .thavanai-sig-input {
+    width: 100%;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #0f172a;
+    padding: 2px 6px;
+  }
+  .thavanai-sig-input:focus {
+    outline: none;
+    border-color: #0d233a;
+    background: #f8fafc;
   }
 </style>
 {% endblock %}
@@ -117,7 +103,7 @@
         <span>Custom Collection — Digital Thavanai Note</span>
       </h3>
       <div class="card-subtitle">
-        Select a customer and loan, then enter partial, exact, or extra collected amounts directly in the 10-column Thavanai sheet.
+        Select customer and loan to record entries in the Thavanai Note format.
       </div>
     </div>
     <a href="{% url 'collection_list' %}" class="btn btn-outline btn-sm">
@@ -170,7 +156,7 @@
           <select class="form-control" onchange="if(this.value) window.location.href='{% url 'custom_collection' %}?customer={{ selected_customer.pk }}&loan=' + this.value;">
             {% for l in customer_loans %}
               <option value="{{ l.pk }}" {% if selected_loan and selected_loan.pk == l.pk %}selected{% endif %}>
-                {{ l.loan_id }} — Gross {{ l.gross_principal|inr }} · Inst {{ l.installment_amount|inr }} ({{ l.status|title }})
+                {{ l.loan_id }} — Gross {{ l.gross_principal|inr }} · Bal {{ l.outstanding|inr }} ({{ l.status|title }})
               </option>
             {% endfor %}
           </select>
@@ -185,7 +171,7 @@
 </div>
 
 {% if selected_loan %}
-<!-- 2. Live Loan Summary Strip -->
+<!-- 2. Loan Summary Strip -->
 <div class="stats-grid stats-grid-2x2" style="margin-bottom:12px;">
   <div class="stat-box">
     <span class="stat-lbl" data-i18n="th_gross">Gross Principal</span>
@@ -198,30 +184,30 @@
     <div class="stat-sub">{{ selected_loan.installment_count }} scheduled</div>
   </div>
   <div class="stat-box">
-    <span class="stat-lbl" data-i18n="th_paid">Total Collected</span>
-    <div class="stat-val" style="color:var(--teal)" id="liveTotalPaid">{{ selected_loan.paid_total|inr }}</div>
-    <div class="stat-sub">Live sum of entries</div>
+    <span class="stat-lbl" data-i18n="th_paid">New Collected</span>
+    <div class="stat-val" style="color:var(--teal)" id="liveNewCollected">₹0</div>
+    <div class="stat-sub">Entered in sheet below</div>
   </div>
   <div class="stat-box" style="border:1.5px solid #fed7aa;background:#fffaf5;">
-    <span class="stat-lbl" style="color:#c2410c;font-weight:700;" data-i18n="th_balance">Balance Money</span>
-    <div class="stat-val" style="color:#ea580c" id="liveFinalBalance">{{ selected_loan.outstanding|inr }}</div>
-    <div class="stat-sub">Remaining to collect</div>
+    <span class="stat-lbl" style="color:#c2410c;font-weight:700;" data-i18n="th_balance">Balance</span>
+    <div class="stat-val" style="color:#ea580c" id="liveFinalBalance">{{ starting_balance|inr }}</div>
+    <div class="stat-sub">Remaining after entries</div>
   </div>
 </div>
 
-<!-- 3. Digital Thavanai Note Form (10 Columns × 3 Rows per Block) -->
+<!-- 3. Traditional 5-Column Thavanai Note Table -->
 <div class="card" style="width:100%;">
   <div class="card-header-row" style="flex-wrap:wrap;gap:10px;">
     <div>
-      <h3 class="card-title">Thavanai Note — {{ selected_customer.name }} ({{ selected_loan.loan_id }})</h3>
+      <h3 class="card-title">{{ selected_customer.name }} — {{ selected_loan.loan_id }}</h3>
       <div class="card-subtitle">
-        Row 1: Balance Money · Row 2: Installment Money · Row 3: Enter Collected Money (auto-adds 10 columns when you fill the last box).
+        Empty Thavanai Note sheet. Enter Date, Collected (₹), and type Signature manually. Adds 10 more rows automatically when row 10 is filled.
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
-      <button type="button" class="btn btn-outline btn-sm" onclick="appendTenColumns()">
+      <button type="button" class="btn btn-outline btn-sm" onclick="appendTenRows()">
         <span class="material-symbols-outlined">add_box</span>
-        <span>+ Add 10 Columns</span>
+        <span>+ 10 Rows</span>
       </button>
       <a href="{% url 'loan_detail' selected_loan.pk %}" class="btn btn-outline btn-sm">
         <span class="material-symbols-outlined">visibility</span>
@@ -235,12 +221,27 @@
     <input type="hidden" name="customer_id" value="{{ selected_customer.pk }}">
     <input type="hidden" name="loan_id" value="{{ selected_loan.pk }}">
 
-    <div id="thavanaiBlocksContainer"></div>
+    <div class="thavanai-note-sheet">
+      <div class="thavanai-note-scroll">
+        <table class="thavanai-note-table">
+          <thead>
+            <tr>
+              <th style="width:64px;" data-i18n="th_note_no">எண்</th>
+              <th style="width:145px;" data-i18n="th_note_date">தேதி</th>
+              <th style="width:145px;" data-i18n="th_note_credit">வரவு ரூபாய்</th>
+              <th style="width:145px;" data-i18n="th_note_balance">பாக்கி ரூபாய்</th>
+              <th style="min-width:160px;" data-i18n="th_note_signature">கையெழுத்து</th>
+            </tr>
+          </thead>
+          <tbody id="thavanaiRowsBody"></tbody>
+        </table>
+      </div>
+    </div>
 
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-light);flex-wrap:wrap;">
-      <button type="button" class="btn btn-outline" onclick="appendTenColumns()">
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-light);flex-wrap:wrap;">
+      <button type="button" class="btn btn-outline" onclick="appendTenRows()">
         <span class="material-symbols-outlined">playlist_add</span>
-        <span>Add Next 10-Column Row</span>
+        <span>Add 10 Rows</span>
       </button>
       <button type="submit" class="btn btn-teal" style="height:42px;padding:0 22px;font-weight:700;">
         <span class="material-symbols-outlined">save</span>
@@ -253,7 +254,7 @@
 <div class="card" style="padding:40px;text-align:center;color:var(--text-muted);">
   <span class="material-symbols-outlined" style="font-size:44px;opacity:0.4;">edit_note</span>
   <h4 style="margin:10px 0 6px 0;color:var(--text-dark);">Select a Customer & Loan to Open Digital Thavanai Note</h4>
-  <p style="margin:0;font-size:0.86rem;">Search by customer name, phone number, or ID above to start recording custom collections.</p>
+  <p style="margin:0;font-size:0.86rem;">Search by customer name, phone number, or ID above.</p>
 </div>
 {% endif %}
 
@@ -261,10 +262,7 @@
   // ── Customer Search Dropdown ──
   function openCustDropdown() {
     const dd = document.getElementById('custDropdown');
-    if (dd) {
-      dd.style.display = 'block';
-      filterCustDropdown();
-    }
+    if (dd) { dd.style.display = 'block'; filterCustDropdown(); }
   }
   function filterCustDropdown() {
     const input = document.getElementById('custSearchInput');
@@ -294,134 +292,94 @@
   document.addEventListener('click', function (e) {
     const wrap = document.getElementById('customCustWrap');
     const dd = document.getElementById('custDropdown');
-    if (wrap && dd && !wrap.contains(e.target)) {
-      dd.style.display = 'none';
-    }
+    if (wrap && dd && !wrap.contains(e.target)) { dd.style.display = 'none'; }
   });
 
-  // ── Digital Thavanai Note Engine (10 Columns × 3 Rows per Block) ──
-  const GROSS_PRINCIPAL = {{ selected_loan.gross_principal|default:0 }};
-  const DEFAULT_INST_AMT = {{ selected_loan.installment_amount|default:0 }};
-  let thavanaiSlots = {{ slots_json|default:"[]"|safe }};
+  // ── Traditional 5-Column Thavanai Note Table ──
+  const STARTING_BALANCE = {{ starting_balance|default:0 }};
+  const TODAY_ISO = "{{ today_iso }}";
+  let rowCount = 0;
 
   function formatRs(val) {
     return '₹' + Math.round(val).toLocaleString('en-IN');
   }
 
-  function renderAllBlocks() {
-    const container = document.getElementById('thavanaiBlocksContainer');
-    if (!container) return;
-    container.innerHTML = '';
+  function appendTenRows() {
+    const tbody = document.getElementById('thavanaiRowsBody');
+    if (!tbody) return;
 
-    for (let start = 0; start < thavanaiSlots.length; start += 10) {
-      const slice = thavanaiSlots.slice(start, start + 10);
-      const block = document.createElement('div');
-      block.className = 'thavanai-block';
-
-      let headerHtml = '<tr><th class="thavanai-row-label">Balance Money</th>';
-      let instHtml = '<tr><td class="thavanai-row-label" style="background:#1e3a5f;">Installment Money</td>';
-      let collHtml = '<tr><td class="thavanai-row-label" style="background:#0e7c6b;">Collected Money</td>';
-
-      slice.forEach((slot) => {
-        const valAttr = (slot.paid_amt !== null && slot.paid_amt !== undefined) ? slot.paid_amt : '';
-        headerHtml += `<td class="thavanai-bal-cell" id="bal-cell-${slot.num}">—</td>`;
-        instHtml += `
-          <td class="thavanai-inst-cell">
-            <span class="thavanai-inst-num">#${slot.num}${slot.paid_date ? ' · ' + slot.paid_date : ''}</span>
-            <span>${formatRs(slot.inst_amt)}</span>
-          </td>`;
-        collHtml += `
-          <td class="thavanai-coll-cell">
-            <input type="hidden" name="inst_num" value="${slot.num}">
-            <input type="number" name="collected_amt" class="thavanai-input"
-              data-num="${slot.num}" data-inst="${slot.inst_amt}"
-              value="${valAttr}" min="0" step="1" placeholder="0"
-              oninput="onCollectedInput(${slot.num}, this)">
-          </td>`;
-      });
-
-      headerHtml += '</tr>';
-      instHtml += '</tr>';
-      collHtml += '</tr>';
-
-      block.innerHTML = `<div class="thavanai-scroll"><table class="thavanai-table"><tbody>${headerHtml}${instHtml}${collHtml}</tbody></table></div>`;
-      container.appendChild(block);
-    }
-
-    recalcRunningBalances();
-  }
-
-  function onCollectedInput(num, inputEl) {
-    const raw = inputEl.value.trim();
-    const slot = thavanaiSlots.find(s => s.num === num);
-    if (slot) {
-      slot.paid_amt = raw === '' ? null : (parseFloat(raw) || 0);
-    }
-
-    recalcRunningBalances();
-
-    // Auto-add another 10-column row when user enters a value in the last column
-    const lastSlot = thavanaiSlots[thavanaiSlots.length - 1];
-    if (lastSlot && lastSlot.num === num && raw !== '' && parseFloat(raw) > 0) {
-      appendTenColumns();
-    }
-  }
-
-  function appendTenColumns() {
-    const startNum = thavanaiSlots.length + 1;
     for (let i = 0; i < 10; i++) {
-      thavanaiSlots.push({
-        num: startNum + i,
-        inst_amt: DEFAULT_INST_AMT,
-        paid_amt: null,
-        status: 'pending',
-        paid_date: ''
-      });
+      rowCount++;
+      const n = rowCount;
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-row-num', n);
+      tr.innerHTML = `
+        <td class="thavanai-num-cell">${n}.</td>
+        <td>
+          <input type="date" name="entry_date" class="thavanai-cell-input" data-date-row="${n}">
+        </td>
+        <td>
+          <input type="number" name="collected_amt" class="thavanai-cell-input thavanai-credit-input"
+            data-amt-row="${n}" min="0" step="1" placeholder=""
+            oninput="onAmountTyped(${n}, this)">
+        </td>
+        <td>
+          <span class="thavanai-bal-text" id="bal-row-${n}"></span>
+        </td>
+        <td>
+          <input type="text" name="signature" class="thavanai-sig-input"
+            autocomplete="off" spellcheck="false" placeholder="">
+        </td>
+      `;
+      tbody.appendChild(tr);
     }
-    renderAllBlocks();
   }
 
-  function recalcRunningBalances() {
-    let runningBal = GROSS_PRINCIPAL;
-    let totalCollected = 0;
+  function onAmountTyped(n, inputEl) {
+    const raw = inputEl.value.trim();
+    const dateInput = document.querySelector(`input[data-date-row="${n}"]`);
+    if (raw !== '' && parseFloat(raw) > 0 && dateInput && !dateInput.value) {
+      dateInput.value = TODAY_ISO;
+    }
+    recalcBalances();
 
-    thavanaiSlots.forEach((slot) => {
-      const paid = (slot.paid_amt !== null && slot.paid_amt !== undefined) ? parseFloat(slot.paid_amt) : 0;
-      if (paid > 0) {
-        runningBal = Math.max(0, runningBal - paid);
-        totalCollected += paid;
+    // Auto-add 10 more rows when entering in the last row
+    if (n === rowCount && raw !== '' && parseFloat(raw) > 0) {
+      appendTenRows();
+    }
+  }
+
+  function recalcBalances() {
+    let runningBal = STARTING_BALANCE;
+    let totalEntered = 0;
+
+    for (let n = 1; n <= rowCount; n++) {
+      const amtInput = document.querySelector(`input[data-amt-row="${n}"]`);
+      const balSpan = document.getElementById(`bal-row-${n}`);
+      if (!amtInput || !balSpan) continue;
+
+      const raw = amtInput.value.trim();
+      if (raw !== '' && parseFloat(raw) > 0) {
+        const amt = parseFloat(raw);
+        runningBal = Math.max(0, runningBal - amt);
+        totalEntered += amt;
+        balSpan.textContent = formatRs(runningBal);
+        balSpan.classList.toggle('cleared', runningBal <= 0);
+      } else {
+        balSpan.textContent = '';
+        balSpan.classList.remove('cleared');
       }
+    }
 
-      const balCell = document.getElementById('bal-cell-' + slot.num);
-      if (balCell) {
-        balCell.textContent = formatRs(runningBal);
-        balCell.classList.toggle('cleared', runningBal <= 0);
-      }
-
-      const inp = document.querySelector(`.thavanai-input[data-num="${slot.num}"]`);
-      if (inp) {
-        inp.classList.remove('has-val', 'is-partial', 'is-extra');
-        if (slot.paid_amt !== null && slot.paid_amt !== undefined && String(inp.value).trim() !== '') {
-          if (paid < slot.inst_amt && paid > 0) {
-            inp.classList.add('is-partial');
-          } else if (paid > slot.inst_amt) {
-            inp.classList.add('is-extra');
-          } else if (paid > 0) {
-            inp.classList.add('has-val');
-          }
-        }
-      }
-    });
-
-    const paidEl = document.getElementById('liveTotalPaid');
-    const balEl = document.getElementById('liveFinalBalance');
-    if (paidEl) paidEl.textContent = formatRs(totalCollected);
-    if (balEl) balEl.textContent = formatRs(Math.max(0, GROSS_PRINCIPAL - totalCollected));
+    const newCollEl = document.getElementById('liveNewCollected');
+    const finalBalEl = document.getElementById('liveFinalBalance');
+    if (newCollEl) newCollEl.textContent = formatRs(totalEntered);
+    if (finalBalEl) finalBalEl.textContent = formatRs(Math.max(0, STARTING_BALANCE - totalEntered));
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    if (thavanaiSlots.length > 0) {
-      renderAllBlocks();
+    if (document.getElementById('thavanaiRowsBody')) {
+      appendTenRows();
     }
   });
 </script>
