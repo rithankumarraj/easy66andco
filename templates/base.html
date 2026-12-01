@@ -43,12 +43,14 @@
             <span data-i18n="nav_loans">Loans</span>
           </a>
         </li>
+        {% if request.user.profile.role == 'admin' or request.user.profile.can_issue_loan %}
         <li>
           <a href="{% url 'loan_request_list' %}" class="nav-link {% if 'loan_request' in request.resolver_match.url_name %}active{% endif %}">
             <span class="material-symbols-outlined">assignment</span>
             <span data-i18n="nav_loan_requests">Loan Requests</span>
           </a>
         </li>
+        {% endif %}
         <li>
           <a href="{% url 'collection_list' %}" class="nav-link {% if request.resolver_match.url_name == 'collection_list' %}active{% endif %}">
             <span class="material-symbols-outlined">payments</span>

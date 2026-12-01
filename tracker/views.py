@@ -386,7 +386,7 @@ def loan_create(request):
                     request,
                     f'Loan request {req_obj.request_id} (₹{loan.gross_principal:,.0f}) submitted for Admin approval.'
                 )
-                return redirect('loan_request_list')
+                return redirect('loan_list')
 
             loan.save()
 
@@ -1773,6 +1773,9 @@ def loan_request_public(request):
 @login_required
 def loan_request_list(request):
     """Staff view to browse, review, and manage incoming loan applications."""
+    if request.user.profile.role != 'admin' and not request.user.profile.can_issue_loan:
+        messages.error(request, 'You do not have permission to view Loan Requests.')
+        return redirect('dashboard')
     # Clean up any legacy 'approved' requests whose loan has already been issued
     for app_req in LoanRequest.objects.filter(status='approved'):
         if Loan.objects.filter(customer__phone=app_req.phone, created_at__gte=app_req.created_at).exists():
