@@ -678,28 +678,50 @@ def custom_collection(request):
     customer_loans = all_loans.filter(customer=selected_customer) if selected_customer else Loan.objects.none()
 
     if request.method == 'POST' and selected_loan:
+        is_auto = request.POST.get('auto_save') == '1' or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
         inst_ids = request.POST.getlist('inst_id')
         dates = request.POST.getlist('entry_date')
         amounts = request.POST.getlist('collected_amt')
         today_date = date.today()
         now_ts = timezone.now()
         updated_count = 0
+        last_inst_id = None
 
         existing_map = {str(inst.pk): inst for inst in selected_loan.installments.all()}
         max_existing_num = selected_loan.installments.order_by('-num').values_list('num', flat=True).first() or 0
 
         for idx, a_str in enumerate(amounts):
             raw_amt = str(a_str).strip()
+            iid = inst_ids[idx].strip() if idx < len(inst_ids) else ''
+            inst = existing_map.get(iid) if iid else None
+
             if not raw_amt:
+                if is_auto and inst and inst.status == 'paid':
+                    inst.status = 'pending'
+                    inst.paid_amount = Decimal('0')
+                    inst.paid_date = None
+                    inst.paid_at = None
+                    inst.save()
+                    updated_count += 1
+                    last_inst_id = inst.pk
                 continue
+
             try:
                 amt = Decimal(raw_amt)
             except Exception:
                 continue
+
             if amt <= 0:
+                if is_auto and inst and inst.status == 'paid':
+                    inst.status = 'pending'
+                    inst.paid_amount = Decimal('0')
+                    inst.paid_date = None
+                    inst.paid_at = None
+                    inst.save()
+                    updated_count += 1
+                    last_inst_id = inst.pk
                 continue
 
-            iid = inst_ids[idx].strip() if idx < len(inst_ids) else ''
             d_str = dates[idx].strip() if idx < len(dates) else ''
             entry_dt = today_date
             if d_str:
@@ -708,8 +730,8 @@ def custom_collection(request):
                 except ValueError:
                     entry_dt = today_date
 
-            inst = existing_map.get(iid) if iid else None
             if inst:
+                last_inst_id = inst.pk
                 if inst.status == 'paid' and inst.paid_amount == amt:
                     continue
                 inst.status = 'paid'
@@ -722,7 +744,7 @@ def custom_collection(request):
                 updated_count += 1
             else:
                 max_existing_num += 1
-                Installment.objects.create(
+                new_inst = Installment.objects.create(
                     loan=selected_loan,
                     num=max_existing_num,
                     due_date=entry_dt,
@@ -733,6 +755,7 @@ def custom_collection(request):
                     paid_at=now_ts,
                     collected_by=request.user,
                 )
+                last_inst_id = new_inst.pk
                 updated_count += 1
 
         if selected_loan.outstanding() <= 0:
@@ -740,6 +763,15 @@ def custom_collection(request):
         elif selected_loan.status == 'completed':
             selected_loan.status = 'active'
         selected_loan.save(update_fields=['status'])
+
+        if is_auto:
+            return JsonResponse({
+                'ok': True,
+                'saved': updated_count,
+                'inst_id': last_inst_id,
+                'outstanding': float(selected_loan.outstanding()),
+                'status': selected_loan.status,
+            })
 
         messages.success(
             request,
