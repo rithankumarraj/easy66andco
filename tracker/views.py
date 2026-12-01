@@ -666,10 +666,94 @@ def settle_full_loan(request, pk):
 def custom_collection(request):
     """
     Digital Thavanai Note (Custom Collection Page).
-    Allows selecting a customer & loan, viewing a 10-column segmented ledger with
-    3 rows (Balance Money, Installment Money, Collected Money), entering partial or
-    extra collected amounts with live balance updates, and auto-adding 10-column rows.
     """
+    # Fast-path for single-row AJAX auto-save (skips loading all customers/loans/100 installments)
+    if request.method == 'POST' and (
+        request.POST.get('auto_save') == '1'
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    ):
+        loan_id = request.POST.get('loan_id') or request.GET.get('loan') or ''
+        if not str(loan_id).isdigit():
+            return JsonResponse({'ok': False, 'error': 'Invalid loan'}, status=400)
+        selected_loan = _get_loans(request).filter(pk=int(loan_id)).first()
+        if not selected_loan:
+            return JsonResponse({'ok': False, 'error': 'Loan not found'}, status=404)
+
+        iid = (request.POST.get('inst_id') or '').strip()
+        d_str = (request.POST.get('entry_date') or '').strip()
+        raw_amt = (request.POST.get('collected_amt') or '').strip()
+        today_date = date.today()
+        now_ts = timezone.now()
+
+        inst = (
+            Installment.objects.filter(pk=int(iid), loan=selected_loan).first()
+            if iid.isdigit()
+            else None
+        )
+        updated_count = 0
+        last_inst_id = inst.pk if inst else None
+
+        amt = None
+        if raw_amt:
+            try:
+                amt = Decimal(raw_amt)
+            except Exception:
+                amt = None
+
+        if not raw_amt or amt is None or amt <= 0:
+            if inst and inst.status == 'paid':
+                inst.status = 'overdue' if inst.due_date < today_date else 'pending'
+                inst.paid_amount = Decimal('0')
+                inst.paid_date = None
+                inst.paid_at = None
+                inst.save(update_fields=['status', 'paid_amount', 'paid_date', 'paid_at'])
+                updated_count = 1
+        elif inst:
+            if not (inst.status == 'paid' and inst.paid_amount == amt):
+                inst.status = 'paid'
+                inst.paid_amount = amt
+                if not inst.paid_date:
+                    inst.paid_date = today_date
+                inst.paid_at = now_ts
+                inst.collected_by = request.user
+                inst.save(update_fields=['status', 'paid_amount', 'paid_date', 'paid_at', 'collected_by'])
+                updated_count = 1
+        else:
+            entry_dt = today_date
+            if d_str:
+                try:
+                    entry_dt = datetime.strptime(d_str, '%Y-%m-%d').date()
+                except ValueError:
+                    entry_dt = today_date
+            max_num = selected_loan.installments.order_by('-num').values_list('num', flat=True).first() or 0
+            new_inst = Installment.objects.create(
+                loan=selected_loan,
+                num=max_num + 1,
+                due_date=entry_dt,
+                amount=selected_loan.installment_amount,
+                status='paid',
+                paid_amount=amt,
+                paid_date=today_date,
+                paid_at=now_ts,
+                collected_by=request.user,
+            )
+            last_inst_id = new_inst.pk
+            updated_count = 1
+
+        outstanding_val = float(selected_loan.outstanding())
+        new_status = 'completed' if outstanding_val <= 0 else ('active' if selected_loan.status == 'completed' else selected_loan.status)
+        if new_status != selected_loan.status:
+            selected_loan.status = new_status
+            selected_loan.save(update_fields=['status'])
+
+        return JsonResponse({
+            'ok': True,
+            'saved': updated_count,
+            'inst_id': last_inst_id,
+            'outstanding': outstanding_val,
+            'status': selected_loan.status,
+        })
+
     customers = _get_customers(request).order_by('name')
     all_loans = _get_loans(request).select_related('customer').order_by('-created_at')
 

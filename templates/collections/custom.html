@@ -465,7 +465,8 @@
     fetch(window.location.href, {
       method: 'POST',
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      body: fd
+      body: fd,
+      keepalive: true
     })
       .then(function (resp) { return resp.json(); })
       .then(function (data) {
@@ -490,14 +491,19 @@
   function onAmountTyped(n, inputEl) {
     recalcBalances();
     const raw = inputEl.value.trim();
-    if (n === rowCount && raw !== '' && parseFloat(raw) > 0) {
+    const amtNum = raw !== '' ? parseFloat(raw) : 0;
+    const tr = inputEl.closest('tr');
+    inputEl.classList.toggle('is-history', amtNum > 0);
+    if (tr) tr.classList.toggle('row-paid', amtNum > 0);
+
+    if (n === rowCount && raw !== '' && amtNum > 0) {
       appendNextRows(10);
     }
     if (autoSaveTimers[n]) clearTimeout(autoSaveTimers[n]);
     setSaveStatus('saving', 'Saving...');
     autoSaveTimers[n] = setTimeout(function () {
       saveRowNow(n, inputEl);
-    }, 500);
+    }, 150);
   }
 
   function recalcBalances() {
