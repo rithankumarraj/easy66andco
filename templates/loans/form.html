@@ -157,9 +157,10 @@
         {{ form.frequency.errors }}
       </div>
       <div class="form-group">
-        <label data-i18n="lbl_installment_count">Total Installments *</label>
+        <label data-i18n="lbl_installment_amount">Per Installment Amount (₹) *</label>
+        {{ form.installment_amount }}
+        {{ form.installment_amount.errors }}
         {{ form.installment_count }}
-        {{ form.installment_count.errors }}
       </div>
     </div>
 
@@ -172,8 +173,8 @@
       </div>
 
       <div class="calc-summary-item">
-        <span class="calc-summary-lbl" data-i18n="lbl_installment_amount">Per Installment</span>
-        <div class="calc-summary-val" id="emiDisplay">₹100</div>
+        <span class="calc-summary-lbl" data-i18n="lbl_installment_count">Total Installments</span>
+        <div class="calc-summary-val" id="totalInstDisplay">100</div>
         <div class="calc-summary-sub" id="frequencyHint">Daily Collection</div>
       </div>
     </div>
@@ -349,6 +350,7 @@
     const grossInput = document.getElementById('id_gross_principal');
     const netInput = document.getElementById('id_net_proceeds');
     const rateInput = document.getElementById('id_interest_rate');
+    const instAmtInput = document.getElementById('id_installment_amount');
     const countInput = document.getElementById('id_installment_count');
     const freqInput = document.getElementById('id_frequency');
 
@@ -368,18 +370,22 @@
       net = maxNet;
       netInput.value = net;
     }
-    let count = parseInt(countInput.value) || 1;
-    const maxCount = gross >= 100 ? Math.min(365, Math.floor(gross / 100)) : 1;
-    countInput.max = maxCount;
-    if (count > maxCount) {
-      count = maxCount;
-      countInput.value = maxCount;
+
+    let perInstallment = instAmtInput ? parseFloat(instAmtInput.value) : 100;
+    if (isNaN(perInstallment) || perInstallment < 0) perInstallment = 100;
+    if (gross > 0 && perInstallment > gross) {
+      perInstallment = gross;
+      if (instAmtInput) instAmtInput.value = gross;
     }
+    const count = (gross > 0 && perInstallment > 0)
+      ? Math.max(1, Math.min(365, Math.ceil(gross / perInstallment)))
+      : 1;
+    if (countInput) countInput.value = count;
+
     const freq = freqInput ? freqInput.value : 'daily';
 
     const upfront = Math.max(0, Math.round(gross - net));
     const rate = gross > 0 ? ((upfront / gross) * 100).toFixed(1) : '0.0';
-    const perInstallment = count > 0 ? Math.round(gross / count) : 0;
 
     if (rateInput) rateInput.value = rate;
 
@@ -388,8 +394,8 @@
     const dispInterest = document.getElementById('interestDisplay');
     if (dispInterest) dispInterest.textContent = `₹${upfront.toLocaleString('en-IN')}`;
 
-    const dispEmi = document.getElementById('emiDisplay');
-    if (dispEmi) dispEmi.textContent = `₹${perInstallment.toLocaleString('en-IN')}`;
+    const dispTotalInst = document.getElementById('totalInstDisplay');
+    if (dispTotalInst) dispTotalInst.textContent = count.toLocaleString('en-IN');
 
     const rateHint = document.getElementById('interestRateHint');
     if (rateHint) {
@@ -422,7 +428,9 @@
 
   document.getElementById('id_gross_principal').addEventListener('input', recalculateThavanai);
   document.getElementById('id_net_proceeds').addEventListener('input', recalculateThavanai);
-  document.getElementById('id_installment_count').addEventListener('input', recalculateThavanai);
+  if (document.getElementById('id_installment_amount')) {
+    document.getElementById('id_installment_amount').addEventListener('input', recalculateThavanai);
+  }
   document.getElementById('id_frequency').addEventListener('change', recalculateThavanai);
 
   recalculateThavanai();

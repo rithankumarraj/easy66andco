@@ -53,7 +53,7 @@ class LoanForm(forms.ModelForm):
         model = Loan
         fields = [
             'customer', 'gross_principal', 'net_proceeds', 'interest_rate',
-            'frequency', 'installment_count', 'start_date', 'assigned_staff', 'status'
+            'frequency', 'installment_amount', 'installment_count', 'start_date', 'assigned_staff', 'status'
         ]
         widgets = {
             'gross_principal': forms.NumberInput(attrs={
@@ -69,11 +69,12 @@ class LoanForm(forms.ModelForm):
             }),
             'interest_rate': forms.HiddenInput(attrs={'id': 'id_interest_rate'}),
             'frequency': forms.Select(attrs={'class': 'form-control', 'id': 'id_frequency', 'onchange': 'calcThavanai()'}),
-            'installment_count': forms.NumberInput(attrs={
-                'class': 'form-control', 'min': '1', 'max': '365',
-                'id': 'id_installment_count', 'placeholder': '100',
+            'installment_amount': forms.NumberInput(attrs={
+                'class': 'form-control', 'min': '100', 'max': '100000', 'step': '10',
+                'id': 'id_installment_amount', 'placeholder': '100',
                 'oninput': 'calcThavanai()'
             }),
+            'installment_count': forms.HiddenInput(attrs={'id': 'id_installment_count'}),
             'start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'assigned_staff': forms.Select(attrs={'class': 'form-control'}),
             'status': forms.Select(attrs={'class': 'form-control'}),
@@ -86,6 +87,13 @@ class LoanForm(forms.ModelForm):
         self.fields['assigned_staff'].empty_label = 'None (Unassigned)'
         self.fields['net_proceeds'].required = True
         self.fields['interest_rate'].required = False
+        self.fields['installment_count'].required = False
+        self.fields['installment_amount'].required = True
+        if not self.is_bound:
+            if self.instance.pk and self.instance.installment_amount:
+                self.initial['installment_amount'] = int(round(float(self.instance.installment_amount)))
+            else:
+                self.initial.setdefault('installment_amount', 100)
         if not self.instance.pk:
             self.fields.pop('status', None)
 
@@ -112,14 +120,18 @@ class LoanForm(forms.ModelForm):
                 rate = round((float(upfront) / float(gross)) * 100.0, 2)
                 cleaned_data['interest_rate'] = rate
 
-        count = cleaned_data.get('installment_count')
-        if gross and count and count > 0:
-            if (float(gross) / int(count)) < 100:
-                max_inst = max(1, min(365, int(float(gross) // 100)))
-                self.add_error(
-                    'installment_count',
-                    f'Per Installment Amount must be at least ₹100 (max {max_inst} installments for ₹{float(gross):,.0f}).'
-                )
+        inst_amt = cleaned_data.get('installment_amount')
+        if gross and inst_amt is not None:
+            if float(inst_amt) < 100:
+                self.add_error('installment_amount', 'Per Installment Amount must be at least ₹100.')
+            elif float(inst_amt) > float(gross):
+                self.add_error('installment_amount', f'Per Installment Amount cannot exceed Gross Principal (₹{float(gross):,.0f}).')
+            else:
+                import math
+                count = max(1, min(365, math.ceil(float(gross) / float(inst_amt))))
+                cleaned_data['installment_count'] = count
+        elif not cleaned_data.get('installment_count'):
+            cleaned_data['installment_count'] = 100
         return cleaned_data
 
 
