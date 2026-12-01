@@ -93,9 +93,23 @@ def logout_view(request):
     return redirect('login')
 
 
+def _sync_overdue_installments(loan=None):
+    """Automatically mark pending installments with due_date before today as overdue."""
+    qs = Installment.objects.filter(
+        status='pending',
+        due_date__lt=date.today(),
+    )
+    if loan is not None:
+        qs = qs.filter(loan=loan)
+    else:
+        qs = qs.filter(loan__status='active')
+    qs.update(status='overdue')
+
+
 # ─────────────────── Dashboard ───────────────────
 @login_required
 def dashboard(request):
+    _sync_overdue_installments()
     loans = _get_loans(request)
     customers = _get_customers(request)
     today_date = date.today()
@@ -453,6 +467,7 @@ def loan_create(request):
 @login_required
 def loan_detail(request, pk):
     loan = get_object_or_404(Loan, pk=pk)
+    _sync_overdue_installments(loan=loan)
     installments = loan.installments.all()
     paid_total = loan.paid_total()
     outstanding = loan.outstanding()
@@ -501,6 +516,7 @@ def collection_list(request):
     Tab 1: 'due' - Active pending/overdue installments with quick 'Collect' action.
     Tab 2: 'history' - Ledger of paid collections with filters and PDF export.
     """
+    _sync_overdue_installments()
     loans = _get_loans(request)
     today_date = date.today()
     this_week_start = today_date - timedelta(days=today_date.weekday())
@@ -1318,6 +1334,7 @@ def inquiry_pdf(request):
 # ─────────────────── Reports ───────────────────
 @login_required
 def reports(request):
+    _sync_overdue_installments()
     loans = _get_loans(request)
     today_str = str(date.today())
     report_type = request.GET.get('type') or 'collection'
