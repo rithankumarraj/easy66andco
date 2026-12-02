@@ -72,8 +72,12 @@ if os.environ.get('VERCEL'):
 
 _pg_url = (
     os.environ.get('POSTGRES_URL')
+    or os.environ.get('EASY66_POSTGRES_URL')
     or os.environ.get('DATABASE_URL')
+    or os.environ.get('EASY66_DATABASE_URL')
     or os.environ.get('POSTGRES_URL_NON_POOLING')
+    or os.environ.get('EASY66_POSTGRES_URL_NON_POOLING')
+    or next((v for k, v in os.environ.items() if k.endswith('_POSTGRES_URL') and v), None)
 )
 
 if _pg_url:

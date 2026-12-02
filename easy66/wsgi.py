@@ -6,7 +6,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'easy66.settings')
 application = get_wsgi_application()
 
 # Auto-initialize Neon/Postgres schema and seed data once if database is empty
-if os.environ.get('POSTGRES_URL') or os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL_NON_POOLING'):
+if any(k == 'POSTGRES_URL' or k == 'DATABASE_URL' or k.endswith('_POSTGRES_URL') for k in os.environ):
     try:
         from django.contrib.auth.models import User
         from django.core.management import call_command
