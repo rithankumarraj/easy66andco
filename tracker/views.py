@@ -93,17 +93,26 @@ def logout_view(request):
     return redirect('login')
 
 
+_LAST_OVERDUE_SYNC = None
+
+
 def _sync_overdue_installments(loan=None):
     """Automatically mark pending installments with due_date before today as overdue."""
+    global _LAST_OVERDUE_SYNC
+    today_date = date.today()
+    if loan is None and _LAST_OVERDUE_SYNC == today_date:
+        return
     qs = Installment.objects.filter(
         status='pending',
-        due_date__lt=date.today(),
+        due_date__lt=today_date,
     )
     if loan is not None:
         qs = qs.filter(loan=loan)
     else:
         qs = qs.filter(loan__status='active')
     qs.update(status='overdue')
+    if loan is None:
+        _LAST_OVERDUE_SYNC = today_date
 
 
 # ─────────────────── Dashboard ───────────────────
@@ -114,15 +123,34 @@ def dashboard(request):
     customers = _get_customers(request)
     today_date = date.today()
 
-    total_gross = loans.aggregate(t=Sum('gross_principal'))['t'] or 0
-    total_disbursed = loans.aggregate(t=Sum('net_proceeds'))['t'] or 0
-    total_upfront_interest = loans.aggregate(t=Sum('upfront_interest'))['t'] or 0
+    loan_agg = loans.aggregate(
+        total_gross=Sum('gross_principal'),
+        total_disbursed=Sum('net_proceeds'),
+        total_upfront=Sum('upfront_interest'),
+        total_loans=Count('id'),
+        active_count=Count('id', filter=Q(status='active')),
+        completed_count=Count('id', filter=Q(status='completed')),
+        defaulted_count=Count('id', filter=Q(status='defaulted')),
+    )
+    total_gross = loan_agg['total_gross'] or 0
+    total_disbursed = loan_agg['total_disbursed'] or 0
+    total_upfront_interest = loan_agg['total_upfront'] or 0
+    total_loans_count = loan_agg['total_loans'] or 0
+    active_count = loan_agg['active_count'] or 0
+    completed_count = loan_agg['completed_count'] or 0
+    defaulted_count = loan_agg['defaulted_count'] or 0
 
     all_inst = Installment.objects.filter(loan__in=loans)
-    collected = all_inst.filter(status='paid').aggregate(t=Sum('paid_amount'))['t'] or 0
-    pending = all_inst.filter(status='pending').aggregate(t=Sum('amount'))['t'] or 0
-    overdue = all_inst.filter(status='overdue').aggregate(t=Sum('amount'))['t'] or 0
-    today_coll = all_inst.filter(paid_date=today_date).aggregate(t=Sum('paid_amount'))['t'] or 0
+    inst_agg = all_inst.aggregate(
+        collected=Sum('paid_amount', filter=Q(status='paid')),
+        pending=Sum('amount', filter=Q(status='pending')),
+        overdue=Sum('amount', filter=Q(status='overdue')),
+        today_coll=Sum('paid_amount', filter=Q(paid_date=today_date)),
+    )
+    collected = inst_agg['collected'] or 0
+    pending = inst_agg['pending'] or 0
+    overdue = inst_agg['overdue'] or 0
+    today_coll = inst_agg['today_coll'] or 0
 
     upcoming = all_inst.filter(
         status='pending',
@@ -134,29 +162,38 @@ def dashboard(request):
         status='paid'
     ).select_related('loan', 'loan__customer', 'collected_by').order_by('-paid_date', '-paid_at', '-id')[:10]
 
-    # Monthly collection chart (last 6 months)
-    chart_months, chart_collected, chart_due = [], [], []
+    # Monthly collection chart (last 6 months) in 2 grouped queries
+    from django.db.models.functions import TruncMonth
+    month_starts = []
     for i in range(5, -1, -1):
         d = today_date - timedelta(days=i * 30)
-        m_start = d.replace(day=1)
-        if m_start.month == 12:
-            m_end = m_start.replace(year=m_start.year + 1, month=1, day=1) - timedelta(days=1)
-        else:
-            m_end = m_start.replace(month=m_start.month + 1, day=1) - timedelta(days=1)
+        month_starts.append(d.replace(day=1))
+    range_start = month_starts[0]
+    last_m = month_starts[-1]
+    range_end = (last_m.replace(year=last_m.year + 1, month=1, day=1) if last_m.month == 12 else last_m.replace(month=last_m.month + 1, day=1)) - timedelta(days=1)
 
+    paid_by_month = {
+        (row['m'].year, row['m'].month): float(row['t'] or 0)
+        for row in all_inst.filter(status='paid', paid_date__gte=range_start, paid_date__lte=range_end)
+        .annotate(m=TruncMonth('paid_date')).values('m').annotate(t=Sum('paid_amount'))
+        if row['m']
+    }
+    due_by_month = {
+        (row['m'].year, row['m'].month): float(row['t'] or 0)
+        for row in all_inst.filter(due_date__gte=range_start, due_date__lte=range_end)
+        .annotate(m=TruncMonth('due_date')).values('m').annotate(t=Sum('amount'))
+        if row['m']
+    }
+
+    chart_months, chart_collected, chart_due = [], [], []
+    for m_start in month_starts:
         chart_months.append(m_start.strftime('%b %y'))
-        c = all_inst.filter(status='paid', paid_date__gte=m_start, paid_date__lte=m_end).aggregate(t=Sum('paid_amount'))['t'] or 0
-        dd = all_inst.filter(due_date__gte=m_start, due_date__lte=m_end).aggregate(t=Sum('amount'))['t'] or 0
-        chart_collected.append(float(c))
-        chart_due.append(float(dd))
-
-    active_count = loans.filter(status='active').count()
-    completed_count = loans.filter(status='completed').count()
-    defaulted_count = loans.filter(status='defaulted').count()
+        chart_collected.append(paid_by_month.get((m_start.year, m_start.month), 0.0))
+        chart_due.append(due_by_month.get((m_start.year, m_start.month), 0.0))
 
     context = {
         'total_customers': customers.count(),
-        'total_loans': loans.count(),
+        'total_loans': total_loans_count,
         'active_count': active_count,
         'completed_count': completed_count,
         'defaulted_count': defaulted_count,

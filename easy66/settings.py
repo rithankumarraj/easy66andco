@@ -92,7 +92,8 @@ if _pg_url:
             'PASSWORD': _u.password or '',
             'HOST': _u.hostname or '',
             'PORT': str(_u.port or 5432),
-            'CONN_MAX_AGE': 0,
+            'CONN_MAX_AGE': 60,
+            'CONN_HEALTH_CHECKS': True,
             'OPTIONS': {'sslmode': _qs.get('sslmode', ['require'])[0]},
         }
     }

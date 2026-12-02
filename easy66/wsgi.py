@@ -10,13 +10,14 @@ if any(k == 'POSTGRES_URL' or k == 'DATABASE_URL' or k.endswith('_POSTGRES_URL')
     try:
         from django.contrib.auth.models import User
         from django.core.management import call_command
-        from django.db import connection
 
-        existing_tables = connection.introspection.table_names()
-        if 'auth_user' not in existing_tables or 'tracker_userprofile' not in existing_tables:
+        try:
+            has_users = User.objects.exists()
+        except Exception:
             call_command('migrate', interactive=False, verbosity=0)
+            has_users = User.objects.exists()
 
-        if not User.objects.exists():
+        if not has_users:
             call_command('seed_data', verbosity=0)
     except Exception as exc:
         print('WSGI DB init note:', exc, flush=True)
