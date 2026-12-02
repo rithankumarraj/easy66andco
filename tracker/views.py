@@ -888,6 +888,7 @@ def custom_collection(request):
 
     installment_rows = []
     if selected_loan:
+        _sync_overdue_installments(loan=selected_loan)
         for inst in selected_loan.installments.order_by('num'):
             disp_dt = inst.paid_date if (inst.status == 'paid' and inst.paid_date) else inst.due_date
             installment_rows.append({
