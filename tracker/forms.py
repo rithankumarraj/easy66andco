@@ -116,8 +116,9 @@ class LoanForm(forms.ModelForm):
                     f'Cash Disbursed cannot exceed 95% of Gross Principal (max ₹{max_net:,.0f}; minimum 5% upfront interest).'
                 )
             else:
-                upfront = gross - net
-                rate = round((float(upfront) / float(gross)) * 100.0, 2)
+                from decimal import Decimal, ROUND_HALF_UP
+                upfront = Decimal(gross) - Decimal(net)
+                rate = ((upfront / Decimal(gross)) * Decimal('100')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
                 cleaned_data['interest_rate'] = rate
 
         inst_amt = cleaned_data.get('installment_amount')
