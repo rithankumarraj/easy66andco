@@ -475,7 +475,9 @@
 
     const raw = inputEl.value.trim();
     const origRaw = inputEl.getAttribute('data-orig-paid') || '';
-    if (raw === origRaw) return;
+    const lastSent = inputEl.getAttribute('data-last-sent');
+    if (raw === origRaw || lastSent === raw) return;
+    inputEl.setAttribute('data-last-sent', raw);
 
     const csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
     const custInput = form.querySelector('input[name="customer_id"]');
@@ -511,13 +513,22 @@
           tr.classList.toggle('row-paid', amtNum > 0);
           setSaveStatus('saved', (data.outstanding <= 0 || data.status === 'completed') ? 'Loan Completed ✓' : 'Saved ✓');
         } else {
+          inputEl.removeAttribute('data-last-sent');
           setSaveStatus('error', 'Save failed');
         }
       })
       .catch(function () {
+        inputEl.removeAttribute('data-last-sent');
         setSaveStatus('error', 'Save failed');
       });
   }
+
+  window.addEventListener('pagehide', function () {
+    Object.keys(autoSaveTimers).forEach(function (n) {
+      const inp = document.querySelector(`input[data-amt-row="${n}"]`);
+      if (inp) saveRowNow(parseInt(n, 10), inp);
+    });
+  });
 
   function onAmountKeyDown(e, n, inputEl) {
     if (e.key === 'Enter' || e.keyCode === 13) {
@@ -552,7 +563,7 @@
     setSaveStatus('saving', 'Saving...');
     autoSaveTimers[n] = setTimeout(function () {
       saveRowNow(n, inputEl);
-    }, 150);
+    }, 80);
   }
 
   function recalcBalances() {

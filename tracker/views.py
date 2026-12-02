@@ -692,14 +692,6 @@ def custom_collection(request):
         today_date = date.today()
         now_ts = timezone.now()
 
-        inst = (
-            Installment.objects.filter(pk=int(iid), loan=selected_loan).first()
-            if iid.isdigit()
-            else None
-        )
-        updated_count = 0
-        last_inst_id = inst.pk if inst else None
-
         amt = None
         if raw_amt:
             try:
@@ -707,45 +699,59 @@ def custom_collection(request):
             except Exception:
                 amt = None
 
-        if not raw_amt or amt is None or amt <= 0:
-            if inst and inst.status == 'paid':
-                inst.status = 'overdue' if inst.due_date < today_date else 'pending'
-                inst.paid_amount = Decimal('0')
-                inst.paid_date = None
-                inst.paid_at = None
-                inst.save(update_fields=['status', 'paid_amount', 'paid_date', 'paid_at'])
-                updated_count = 1
-        elif inst:
-            if not (inst.status == 'paid' and inst.paid_amount == amt):
-                inst.status = 'paid'
-                inst.paid_amount = amt
-                if not inst.paid_date:
-                    inst.paid_date = today_date
-                inst.paid_at = now_ts
-                inst.collected_by = request.user
-                inst.save(update_fields=['status', 'paid_amount', 'paid_date', 'paid_at', 'collected_by'])
-                updated_count = 1
-        else:
-            entry_dt = today_date
-            if d_str:
-                try:
-                    entry_dt = datetime.strptime(d_str, '%Y-%m-%d').date()
-                except ValueError:
-                    entry_dt = today_date
-            max_num = selected_loan.installments.order_by('-num').values_list('num', flat=True).first() or 0
-            new_inst = Installment.objects.create(
-                loan=selected_loan,
-                num=max_num + 1,
-                due_date=entry_dt,
-                amount=selected_loan.installment_amount,
+        updated_count = 0
+        last_inst_id = None
+
+        if iid.isdigit() and amt is not None and amt > 0:
+            rows_updated = Installment.objects.filter(
+                pk=int(iid), loan=selected_loan
+            ).update(
                 status='paid',
                 paid_amount=amt,
                 paid_date=today_date,
                 paid_at=now_ts,
                 collected_by=request.user,
             )
-            last_inst_id = new_inst.pk
-            updated_count = 1
+            if rows_updated:
+                last_inst_id = int(iid)
+                updated_count = rows_updated
+        else:
+            inst = (
+                Installment.objects.filter(pk=int(iid), loan=selected_loan).first()
+                if iid.isdigit()
+                else None
+            )
+            last_inst_id = inst.pk if inst else None
+
+            if not raw_amt or amt is None or amt <= 0:
+                if inst and inst.status == 'paid':
+                    inst.status = 'overdue' if inst.due_date < today_date else 'pending'
+                    inst.paid_amount = Decimal('0')
+                    inst.paid_date = None
+                    inst.paid_at = None
+                    inst.save(update_fields=['status', 'paid_amount', 'paid_date', 'paid_at'])
+                    updated_count = 1
+            else:
+                entry_dt = today_date
+                if d_str:
+                    try:
+                        entry_dt = datetime.strptime(d_str, '%Y-%m-%d').date()
+                    except ValueError:
+                        entry_dt = today_date
+                max_num = selected_loan.installments.order_by('-num').values_list('num', flat=True).first() or 0
+                new_inst = Installment.objects.create(
+                    loan=selected_loan,
+                    num=max_num + 1,
+                    due_date=entry_dt,
+                    amount=selected_loan.installment_amount,
+                    status='paid',
+                    paid_amount=amt,
+                    paid_date=today_date,
+                    paid_at=now_ts,
+                    collected_by=request.user,
+                )
+                last_inst_id = new_inst.pk
+                updated_count = 1
 
         outstanding_val = float(selected_loan.outstanding())
         new_status = 'completed' if outstanding_val <= 0 else ('active' if selected_loan.status == 'completed' else selected_loan.status)
