@@ -416,7 +416,7 @@ def loan_create(request):
             req_id = request.POST.get('req_id') or request.GET.get('req_id') or ''
             if str(req_id).isdigit():
                 LoanRequest.objects.filter(pk=int(req_id)).delete()
-            LoanRequest.objects.filter(phone=customer.phone, status='approved').delete()
+            LoanRequest.objects.filter(phone=customer.phone, status__in=['pending', 'approved']).delete()
 
             return redirect('loan_detail', pk=loan.pk)
     else:
