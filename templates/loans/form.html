@@ -28,7 +28,7 @@
     {% endif %}
 
     {% if not editing %}
-      <input type="hidden" name="req_id" value="{{ request.POST.req_id|default:request.GET.req_id|default:'' }}">
+      <input type="hidden" name="req_id" value="{% if request.POST.req_id %}{{ request.POST.req_id }}{% elif request.GET.req_id %}{{ request.GET.req_id }}{% endif %}">
       <!-- Borrower Selection Tabs: Existing Customer vs New Customer -->
       <div style="display:flex;gap:8px;background:#f1f5f9;padding:4px;border-radius:var(--radius-sm);margin-bottom:4px;">
         <button type="button" class="btn btn-sm" id="tabExisting" style="flex:1;background:#ffffff;color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,0.06);" onclick="switchCustomerMode('existing')">
