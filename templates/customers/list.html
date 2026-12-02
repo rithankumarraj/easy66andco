@@ -70,17 +70,17 @@
                 <td><span style="font-weight:700;color:var(--text-muted);">{{ c.customer_id }}</span></td>
                 <td><strong style="color:var(--primary);">{{ c.name }}</strong></td>
                 <td>{{ c.phone }}</td>
-                <td><strong>{{ c.total_loans_count }}</strong> loans</td>
+                <td><strong>{{ c.loans_cnt }}</strong> loans</td>
                 <td>
-                  {% if c.active_loans_count > 0 %}
-                    <span class="badge badge-active">{{ c.active_loans_count }} active</span>
+                  {% if c.active_loans_cnt > 0 %}
+                    <span class="badge badge-active">{{ c.active_loans_cnt }} active</span>
                   {% else %}
                     <span class="badge badge-completed">0 active</span>
                   {% endif %}
                 </td>
-                <td><strong>{{ c.total_borrowed|inr }}</strong></td>
-                <td style="color:var(--teal);font-weight:700;">{{ c.total_paid|inr }}</td>
-                <td style="color:var(--danger);font-weight:700;">{{ c.total_outstanding|inr }}</td>
+                <td><strong>{{ c.borrowed_sum|inr }}</strong></td>
+                <td style="color:var(--teal);font-weight:700;">{{ c.paid_sum|inr }}</td>
+                <td style="color:var(--danger);font-weight:700;">{{ c.outstanding_sum|inr }}</td>
                 <td style="text-align:right;">
                   <a href="{% url 'loan_create' %}?customer={{ c.pk }}" class="btn btn-teal btn-sm" title="Issue new loan to this customer">
                     + Loan
@@ -105,8 +105,8 @@
               <span class="m-cust-id">#{{ c.customer_id }}</span>
               <strong class="m-cust-name">{{ c.name }}</strong>
             </div>
-            {% if c.active_loans_count > 0 %}
-              <span class="badge badge-active">{{ c.active_loans_count }} Active</span>
+            {% if c.active_loans_cnt > 0 %}
+              <span class="badge badge-active">{{ c.active_loans_cnt }} Active</span>
             {% else %}
               <span class="badge badge-completed">Completed</span>
             {% endif %}
@@ -116,21 +116,21 @@
             <div class="m-info-line">
               <span class="material-symbols-outlined" style="font-size:15px;">call</span>
               <span>{{ c.phone }}</span>
-              <span class="m-freq-badge">{{ c.total_loans_count }} Loans</span>
+              <span class="m-freq-badge">{{ c.loans_cnt }} Loans</span>
             </div>
 
             <div class="m-stats-row">
               <div class="m-stat-item">
                 <span class="m-stat-lbl">Borrowed</span>
-                <span class="m-stat-val">{{ c.total_borrowed|inr }}</span>
+                <span class="m-stat-val">{{ c.borrowed_sum|inr }}</span>
               </div>
               <div class="m-stat-item">
                 <span class="m-stat-lbl" data-i18n="th_paid">Paid</span>
-                <span class="m-stat-val" style="color:var(--teal)">{{ c.total_paid|inr }}</span>
+                <span class="m-stat-val" style="color:var(--teal)">{{ c.paid_sum|inr }}</span>
               </div>
               <div class="m-stat-item">
                 <span class="m-stat-lbl" data-i18n="th_balance">Balance</span>
-                <span class="m-stat-val" style="color:var(--danger)">{{ c.total_outstanding|inr }}</span>
+                <span class="m-stat-val" style="color:var(--danger)">{{ c.outstanding_sum|inr }}</span>
               </div>
             </div>
           </div>

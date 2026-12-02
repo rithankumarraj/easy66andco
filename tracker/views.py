@@ -231,6 +231,23 @@ def customer_list(request):
     if sort.lstrip('-') in ['name', 'created_at', 'customer_id']:
         customers = customers.order_by(sort)
 
+    from django.db.models.functions import Coalesce
+    customers = list(
+        customers.annotate(
+            loans_cnt=Count('loans', distinct=True),
+            active_loans_cnt=Count('loans', filter=Q(loans__status='active'), distinct=True),
+            borrowed_sum=Coalesce(Sum('loans__gross_principal'), Decimal('0.00')),
+        )
+    )
+    paid_map = {
+        row['loan__customer_id']: float(row['t'] or 0)
+        for row in Installment.objects.filter(loan__customer__in=customers, status='paid')
+        .values('loan__customer_id').annotate(t=Sum('paid_amount'))
+    }
+    for c in customers:
+        c.paid_sum = paid_map.get(c.pk, 0.0)
+        c.outstanding_sum = max(0.0, float(c.borrowed_sum or 0) - c.paid_sum)
+
     return render(request, 'customers/list.html', {
         'customers': customers,
         'q': q,
@@ -345,6 +362,17 @@ def loan_list(request):
     sort = request.GET.get('sort', '-created_at')
     if sort.lstrip('-') in ['gross_principal', 'created_at', 'loan_id', 'status']:
         loans = loans.order_by(sort)
+
+    from django.db.models.functions import Coalesce
+    loans = list(
+        loans.select_related('customer', 'assigned_staff').annotate(
+            paid_cnt=Count('installments', filter=Q(installments__status='paid')),
+            overdue_cnt=Count('installments', filter=Q(installments__status='overdue')),
+            paid_sum=Coalesce(Sum('installments__paid_amount', filter=Q(installments__status='paid')), Decimal('0.00')),
+        )
+    )
+    for l in loans:
+        l.outstanding_amt = max(0.0, float(l.gross_principal) - float(l.paid_sum or 0))
 
     staff_list = User.objects.filter(profile__role='employee') if request.user.profile.role == 'admin' else []
 

@@ -91,9 +91,9 @@
             </td>
             <td>{{ l.installment_amount|inr }}</td>
             <td>
-              <span style="font-weight:600;">{{ l.paid_count }}</span> / {{ l.installment_count }}
-              {% if l.overdue_count > 0 %}
-              <span style="color:var(--danger);font-size:0.72rem;font-weight:700;">({{ l.overdue_count }} late)</span>
+              <span style="font-weight:600;">{{ l.paid_cnt }}</span> / {{ l.installment_count }}
+              {% if l.overdue_cnt > 0 %}
+              <span style="color:var(--danger);font-size:0.72rem;font-weight:700;">({{ l.overdue_cnt }} late)</span>
               {% endif %}
             </td>
             <td>{{ l.assigned_staff.get_full_name|default:l.assigned_staff|default:"—" }}</td>
@@ -140,18 +140,18 @@
           </div>
           <div class="m-stat-item">
             <span class="m-stat-lbl" data-i18n="th_paid">Paid</span>
-            <span class="m-stat-val" style="color:var(--teal)">{{ l.paid_total|inr }}</span>
+            <span class="m-stat-val" style="color:var(--teal)">{{ l.paid_sum|inr }}</span>
           </div>
           <div class="m-stat-item">
             <span class="m-stat-lbl" data-i18n="th_balance">Balance</span>
-            <span class="m-stat-val" style="color:var(--danger)">{{ l.outstanding|inr }}</span>
+            <span class="m-stat-val" style="color:var(--danger)">{{ l.outstanding_amt|inr }}</span>
           </div>
         </div>
 
         <div class="m-inst-progress">
-          <span>Installments: <strong>{{ l.paid_count }}</strong> / {{ l.installment_count }} ({{ l.installment_amount|inr }})</span>
-          {% if l.overdue_count > 0 %}
-          <span style="color:var(--danger);font-weight:700;">{{ l.overdue_count }} late</span>
+          <span>Installments: <strong>{{ l.paid_cnt }}</strong> / {{ l.installment_count }} ({{ l.installment_amount|inr }})</span>
+          {% if l.overdue_cnt > 0 %}
+          <span style="color:var(--danger);font-weight:700;">{{ l.overdue_cnt }} late</span>
           {% endif %}
         </div>
       </div>
