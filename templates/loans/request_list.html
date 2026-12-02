@@ -8,14 +8,34 @@
   .doc-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    font-size: 11px;
+    gap: 3px;
+    font-size: 10.5px;
     font-weight: 700;
-    padding: 4px 8px;
-    border-radius: 6px;
+    padding: 3px 6px;
+    border-radius: 5px;
     text-decoration: none;
     transition: all 0.15s ease;
     white-space: nowrap;
+  }
+  .req-no-scroll {
+    overflow-x: hidden !important;
+  }
+  .req-table-fit {
+    width: 100% !important;
+    table-layout: fixed;
+  }
+  .req-table-fit th {
+    padding: 10px 6px !important;
+    font-size: 0.72rem !important;
+    white-space: normal !important;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+  .req-table-fit td {
+    padding: 10px 6px !important;
+    font-size: 0.8rem !important;
+    vertical-align: middle;
+    word-wrap: break-word;
   }
   .doc-pan {
     background: #ecfdf5;
@@ -107,19 +127,19 @@
 <!-- Desktop Table & Mobile Cards -->
 <div class="desktop-table-view">
   <div class="card">
-    <div class="table-responsive">
-      <table class="modern-table">
+    <div class="table-responsive req-no-scroll">
+      <table class="modern-table req-table-fit">
         <thead>
           <tr>
-            <th data-i18n="th_req_id">Req ID</th>
-            <th data-i18n="th_applicant">Applicant</th>
-            <th data-i18n="th_phone">Phone</th>
-            <th data-i18n="th_req_amount">Requested Amount</th>
-            <th data-i18n="th_freq_short">Freq</th>
-            <th data-i18n="th_employment">Employment</th>
-            <th data-i18n="th_uploaded_docs">Uploaded Documents (Click to View)</th>
-            <th data-i18n="th_status">Status</th>
-            <th style="text-align:right;" data-i18n="th_actions">Actions</th>
+            <th style="width:8%;" data-i18n="th_req_id">Req ID</th>
+            <th style="width:16%;" data-i18n="th_applicant">Applicant</th>
+            <th style="width:11%;" data-i18n="th_phone">Phone</th>
+            <th style="width:10%;" data-i18n="th_req_amount">Requested Amount</th>
+            <th style="width:7%;" data-i18n="th_freq_short">Freq</th>
+            <th style="width:13%;" data-i18n="th_employment">Employment</th>
+            <th style="width:15%;" data-i18n="th_uploaded_docs">Uploaded Documents</th>
+            <th style="width:9%;" data-i18n="th_status">Status</th>
+            <th style="width:11%;text-align:right;" data-i18n="th_actions">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -128,7 +148,7 @@
               <td><strong>{{ req.request_id }}</strong></td>
               <td>
                 <div style="font-weight:700;color:var(--text-dark);">{{ req.customer_name }}</div>
-                <div style="font-size:11.5px;color:var(--text-muted);max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                <div style="font-size:11px;color:var(--text-muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                   {{ req.address }}
                 </div>
               </td>
@@ -151,7 +171,7 @@
               </td>
               <td>
                 <!-- Clickable Uploaded Document Pills -->
-                <div style="display:flex;flex-wrap:wrap;gap:6px;max-width:280px;">
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">
                   {% if req.pan_card_doc %}
                     <a href="{{ req.pan_card_doc.url }}" target="_blank" class="doc-pill doc-pan" title="Click to view PAN Card">
                       <span class="material-symbols-outlined" style="font-size:14px;">description</span> <span data-i18n="doc_pan">PAN Card</span>
@@ -187,7 +207,7 @@
                 {% endif %}
               </td>
               <td style="text-align:right;">
-                <div style="display:inline-flex;gap:6px;align-items:center;">
+                <div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
                   {% if request.user.profile.role == 'admin' or request.user.profile.can_issue_loan %}
                     <a href="{% url 'loan_request_convert' req.pk %}" class="btn btn-teal btn-sm" title="Convert to Customer & Issue Loan">
                       <span class="material-symbols-outlined" style="font-size:15px;">check_circle</span> <span data-i18n="btn_issue_loan">Issue Loan</span>
