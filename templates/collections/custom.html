@@ -275,9 +275,15 @@
 <!-- 2. Automated Scrollable Mobile-Fit Thavanai Note Table -->
 <div class="card thavanai-card-mobile" style="width:100%;">
   <div class="card-header-row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <h3 class="card-title" style="margin:0;">{{ selected_customer.name }} — {{ selected_loan.loan_id }}</h3>
       <span id="autoSaveStatus" class="auto-save-pill">Auto-save active</span>
+      <span id="dueTillTodayBadge" class="auto-save-pill" style="background:{% if due_till_today > 0 %}#fff7ed;color:#c2410c;border:1px solid #fed7aa;{% else %}#dcfce7;color:#166534;{% endif %}">
+        Due Till Today: <strong id="liveDueTillToday">{{ due_till_today|inr }}</strong>
+      </span>
+      <span class="auto-save-pill" style="background:#f1f5f9;color:#0f172a;">
+        Balance: <strong id="liveTotalBalance">{{ starting_balance|inr }}</strong>
+      </span>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
       <a href="{% url 'loan_detail' selected_loan.pk %}" class="btn btn-outline btn-sm">
@@ -392,6 +398,8 @@
     const n = rowCount;
     const tr = document.createElement('tr');
     tr.setAttribute('data-row-num', n);
+    tr.setAttribute('data-due-iso', rowData.due_date_iso || '');
+    tr.setAttribute('data-inst-amt', rowData.inst_amount || 0);
     if (rowData.status === 'paid') tr.className = 'row-paid';
     else if (rowData.status === 'overdue') tr.className = 'row-overdue';
 
@@ -507,10 +515,40 @@
           if (data.inst_id && instIdInput) {
             instIdInput.value = data.inst_id;
           }
-          const amtNum = raw !== '' ? parseFloat(raw) : 0;
-          inputEl.setAttribute('data-orig-paid', amtNum > 0 ? String(Math.round(amtNum)) : '');
-          inputEl.classList.toggle('is-history', amtNum > 0);
-          tr.classList.toggle('row-paid', amtNum > 0);
+          if (data.tallied && data.tallied.length > 0) {
+            data.tallied.forEach(function (tItem) {
+              const idInp = document.querySelector(`#thavanaiRowsBody input[name="inst_id"][value="${tItem.inst_id}"]`);
+              if (idInp) {
+                const tRow = idInp.closest('tr');
+                const tAmtInp = tRow ? tRow.querySelector('input[name="collected_amt"]') : null;
+                if (tAmtInp) {
+                  const valStr = String(Math.round(tItem.paid_amount));
+                  tAmtInp.value = valStr;
+                  tAmtInp.setAttribute('data-orig-paid', valStr);
+                  tAmtInp.setAttribute('data-last-sent', valStr);
+                  tAmtInp.classList.add('is-history');
+                }
+                if (tRow) {
+                  tRow.classList.remove('row-overdue');
+                  tRow.classList.add('row-paid');
+                }
+              }
+            });
+            if (data.target_paid !== null && data.target_paid !== undefined) {
+              const targetStr = String(Math.round(data.target_paid));
+              inputEl.value = targetStr;
+              inputEl.setAttribute('data-orig-paid', targetStr);
+              inputEl.setAttribute('data-last-sent', targetStr);
+            }
+          } else {
+            const amtNum = raw !== '' ? parseFloat(raw) : 0;
+            inputEl.setAttribute('data-orig-paid', amtNum > 0 ? String(Math.round(amtNum)) : '');
+          }
+          const finalAmt = parseFloat(inputEl.value.trim()) || 0;
+          inputEl.classList.toggle('is-history', finalAmt > 0);
+          tr.classList.toggle('row-paid', finalAmt > 0);
+          if (finalAmt > 0) tr.classList.remove('row-overdue');
+          recalcBalances();
           setSaveStatus('saved', (data.outstanding <= 0 || data.status === 'completed') ? 'Loan Completed ✓' : 'Saved ✓');
         } else {
           inputEl.removeAttribute('data-last-sent');
@@ -566,9 +604,12 @@
     }, 80);
   }
 
+  const TODAY_ISO = "{{ today_iso }}";
+
   function recalcBalances() {
     let runningBal = GROSS_PRINCIPAL;
     let completedAtRow = null;
+    let dueTillToday = 0;
 
     for (let n = 1; n <= rowCount; n++) {
       const amtInput = document.querySelector(`input[data-amt-row="${n}"]`);
@@ -578,12 +619,18 @@
 
       const raw = amtInput.value.trim();
       const amt = (raw !== '' && parseFloat(raw) > 0) ? parseFloat(raw) : 0;
+      const dueIso = tr ? (tr.getAttribute('data-due-iso') || '') : '';
+      const instAmt = tr ? (parseFloat(tr.getAttribute('data-inst-amt') || '0') || 0) : 0;
 
       if (completedAtRow !== null && amt <= 0) {
         if (tr) tr.style.display = 'none';
         continue;
       }
       if (tr) tr.style.display = '';
+
+      if (dueIso && dueIso <= TODAY_ISO && amt <= 0) {
+        dueTillToday += instAmt;
+      }
 
       if (amt > 0) {
         runningBal = Math.max(0, runningBal - amt);
@@ -597,6 +644,23 @@
         balSpan.textContent = formatRs(runningBal);
         balSpan.classList.add('pending-bal');
         balSpan.classList.remove('cleared');
+      }
+    }
+
+    const dueEl = document.getElementById('liveDueTillToday');
+    const dueBadge = document.getElementById('dueTillTodayBadge');
+    const balEl = document.getElementById('liveTotalBalance');
+    if (dueEl) dueEl.textContent = formatRs(dueTillToday);
+    if (balEl) balEl.textContent = formatRs(runningBal);
+    if (dueBadge) {
+      if (dueTillToday > 0) {
+        dueBadge.style.background = '#fff7ed';
+        dueBadge.style.color = '#c2410c';
+        dueBadge.style.border = '1px solid #fed7aa';
+      } else {
+        dueBadge.style.background = '#dcfce7';
+        dueBadge.style.color = '#166534';
+        dueBadge.style.border = 'none';
       }
     }
     return runningBal;

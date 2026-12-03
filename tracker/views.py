@@ -766,20 +766,58 @@ def custom_collection(request):
 
         updated_count = 0
         last_inst_id = None
+        tallied_rows = []
+        target_paid_val = None
 
         if iid.isdigit() and amt is not None and amt > 0:
-            rows_updated = Installment.objects.filter(
-                pk=int(iid), loan=selected_loan
-            ).update(
-                status='paid',
-                paid_amount=amt,
-                paid_date=today_date,
-                paid_at=now_ts,
-                collected_by=request.user,
-            )
-            if rows_updated:
-                last_inst_id = int(iid)
-                updated_count = rows_updated
+            if amt > selected_loan.installment_amount:
+                target_inst = Installment.objects.filter(pk=int(iid), loan=selected_loan).first()
+                if target_inst:
+                    extra = amt - target_inst.amount
+                    if extra > 0:
+                        above_unpaid = list(
+                            selected_loan.installments
+                            .filter(num__lt=target_inst.num)
+                            .exclude(status='paid')
+                            .order_by('num')
+                        )
+                        for u_inst in above_unpaid:
+                            if extra <= 0:
+                                break
+                            alloc = min(u_inst.amount, extra)
+                            u_inst.status = 'paid'
+                            u_inst.paid_amount = alloc
+                            u_inst.paid_date = today_date
+                            u_inst.paid_at = now_ts
+                            u_inst.collected_by = request.user
+                            u_inst.save(update_fields=['status', 'paid_amount', 'paid_date', 'paid_at', 'collected_by'])
+                            tallied_rows.append({'inst_id': u_inst.pk, 'paid_amount': float(alloc)})
+                            extra -= alloc
+                            updated_count += 1
+                    target_paid = target_inst.amount + extra
+                    target_inst.status = 'paid'
+                    target_inst.paid_amount = target_paid
+                    if not target_inst.paid_date:
+                        target_inst.paid_date = today_date
+                    target_inst.paid_at = now_ts
+                    target_inst.collected_by = request.user
+                    target_inst.save(update_fields=['status', 'paid_amount', 'paid_date', 'paid_at', 'collected_by'])
+                    last_inst_id = target_inst.pk
+                    target_paid_val = float(target_paid)
+                    updated_count += 1
+            else:
+                rows_updated = Installment.objects.filter(
+                    pk=int(iid), loan=selected_loan
+                ).update(
+                    status='paid',
+                    paid_amount=amt,
+                    paid_date=today_date,
+                    paid_at=now_ts,
+                    collected_by=request.user,
+                )
+                if rows_updated:
+                    last_inst_id = int(iid)
+                    updated_count = rows_updated
         else:
             inst = (
                 Installment.objects.filter(pk=int(iid), loan=selected_loan).first()
@@ -824,11 +862,21 @@ def custom_collection(request):
             selected_loan.status = new_status
             selected_loan.save(update_fields=['status'])
 
+        due_till_today_val = float(
+            selected_loan.installments
+            .filter(due_date__lte=today_date)
+            .exclude(status='paid')
+            .aggregate(t=Sum('amount'))['t'] or 0
+        )
+
         return JsonResponse({
             'ok': True,
             'saved': updated_count,
             'inst_id': last_inst_id,
             'outstanding': outstanding_val,
+            'due_till_today': due_till_today_val,
+            'tallied': tallied_rows,
+            'target_paid': target_paid_val,
             'status': selected_loan.status,
         })
 
@@ -981,18 +1029,30 @@ def custom_collection(request):
         else (selected_loan.start_date.strftime('%Y-%m-%d') if selected_loan else date.today().strftime('%Y-%m-%d'))
     )
 
+    today_iso = date.today().strftime('%Y-%m-%d')
+    due_till_today = sum(
+        r['inst_amount'] for r in installment_rows
+        if r['status'] != 'paid' and r['due_date_iso'] <= today_iso
+    )
+    due_till_today_count = sum(
+        1 for r in installment_rows
+        if r['status'] != 'paid' and r['due_date_iso'] <= today_iso
+    )
+
     return render(request, 'collections/custom.html', {
         'customers': customers,
         'customer_loans': customer_loans,
         'selected_customer': selected_customer,
         'selected_loan': selected_loan,
         'starting_balance': starting_balance,
+        'due_till_today': due_till_today,
+        'due_till_today_count': due_till_today_count,
         'gross_principal': gross_principal,
         'loan_inst_amount': loan_inst_amount,
         'loan_freq': selected_loan.frequency if selected_loan else 'daily',
         'last_due_date_iso': last_due_date_iso,
         'installment_rows_json': json.dumps(installment_rows),
-        'today_iso': date.today().strftime('%Y-%m-%d'),
+        'today_iso': today_iso,
     })
 
 
