@@ -538,11 +538,11 @@ def loan_create(request):
 
 @login_required
 def loan_detail(request, pk):
-    loan = get_object_or_404(Loan, pk=pk)
+    loan = get_object_or_404(Loan.objects.select_related('customer', 'assigned_staff'), pk=pk)
     _sync_overdue_installments(loan=loan)
-    installments = loan.installments.all()
-    paid_total = loan.paid_total()
-    outstanding = loan.outstanding()
+    installments = list(loan.installments.select_related('collected_by').all())
+    paid_total = sum(float(i.paid_amount) for i in installments if i.status == 'paid')
+    outstanding = max(0.0, float(loan.gross_principal) - paid_total)
 
     return render(request, 'loans/detail.html', {
         'loan': loan,
@@ -603,9 +603,12 @@ def collection_list(request):
         status__in=['pending', 'overdue']
     ).select_related('loan', 'loan__customer', 'loan__assigned_staff').order_by('due_date', 'id')
 
-    due_today_inst = pending_inst.filter(due_date__lte=today_date)
-    due_today_total = due_today_inst.aggregate(t=Sum('amount'))['t'] or 0
-    due_today_count = due_today_inst.count()
+    due_today_agg = pending_inst.filter(due_date__lte=today_date).aggregate(
+        total=Sum('amount'),
+        cnt=Count('id'),
+    )
+    due_today_total = due_today_agg['total'] or 0
+    due_today_count = due_today_agg['cnt'] or 0
 
     due_preset = request.GET.get('due_preset', '')
     due_status = request.GET.get('due_status', '')
@@ -613,28 +616,28 @@ def collection_list(request):
     due_to = request.GET.get('to', '') if tab == 'due' else ''
     due_staff = request.GET.get('staff', '') if tab == 'due' else ''
 
-    due_list = pending_inst
+    due_qs = pending_inst
     if due_preset == 'today':
-        due_list = due_list.filter(due_date=today_date)
+        due_qs = due_qs.filter(due_date=today_date)
     elif due_preset == 'overdue':
-        due_list = due_list.filter(status='overdue')
+        due_qs = due_qs.filter(status='overdue')
     elif due_preset == 'this_week':
-        due_list = due_list.filter(due_date__gte=this_week_start, due_date__lte=this_week_start + timedelta(days=6))
+        due_qs = due_qs.filter(due_date__gte=this_week_start, due_date__lte=this_week_start + timedelta(days=6))
     elif due_preset == 'this_month':
-        due_list = due_list.filter(due_date__gte=this_month_start, due_date__lte=today_date + timedelta(days=31))
+        due_qs = due_qs.filter(due_date__gte=this_month_start, due_date__lte=today_date + timedelta(days=31))
     else:
         if due_from:
-            due_list = due_list.filter(due_date__gte=due_from)
+            due_qs = due_qs.filter(due_date__gte=due_from)
         if due_to:
-            due_list = due_list.filter(due_date__lte=due_to)
+            due_qs = due_qs.filter(due_date__lte=due_to)
 
     if due_status in ['overdue', 'pending']:
-        due_list = due_list.filter(status=due_status)
+        due_qs = due_qs.filter(status=due_status)
     if due_staff:
-        due_list = due_list.filter(loan__assigned_staff_id=due_staff)
+        due_qs = due_qs.filter(loan__assigned_staff_id=due_staff)
 
     if q:
-        due_list = due_list.filter(
+        due_qs = due_qs.filter(
             Q(loan__customer__name__icontains=q) |
             Q(loan__customer__phone__icontains=q) |
             Q(loan__loan_id__icontains=q)
@@ -645,55 +648,70 @@ def collection_list(request):
         'loan', 'loan__customer', 'collected_by'
     ).order_by('-paid_date', '-paid_at', '-id')
 
-    today_total = all_paid_inst.filter(paid_date=today_date).aggregate(t=Sum('paid_amount'))['t'] or 0
-    today_count = all_paid_inst.filter(paid_date=today_date).count()
-    week_total = all_paid_inst.filter(paid_date__gte=this_week_start).aggregate(t=Sum('paid_amount'))['t'] or 0
-    month_total = all_paid_inst.filter(paid_date__gte=this_month_start).aggregate(t=Sum('paid_amount'))['t'] or 0
-    grand_total = all_paid_inst.aggregate(t=Sum('paid_amount'))['t'] or 0
+    paid_kpis = all_paid_inst.aggregate(
+        today_total=Sum('paid_amount', filter=Q(paid_date=today_date)),
+        today_count=Count('id', filter=Q(paid_date=today_date)),
+        week_total=Sum('paid_amount', filter=Q(paid_date__gte=this_week_start)),
+        month_total=Sum('paid_amount', filter=Q(paid_date__gte=this_month_start)),
+        grand_total=Sum('paid_amount'),
+    )
+    today_total = paid_kpis['today_total'] or 0
+    today_count = paid_kpis['today_count'] or 0
+    week_total = paid_kpis['week_total'] or 0
+    month_total = paid_kpis['month_total'] or 0
+    grand_total = paid_kpis['grand_total'] or 0
 
     date_filter = request.GET.get('date_preset', '')
     from_date = request.GET.get('from', '')
     to_date = request.GET.get('to', '')
     staff_filter = request.GET.get('staff', '')
 
-    history_list = all_paid_inst
+    history_qs = all_paid_inst
     if date_filter == 'today':
-        history_list = history_list.filter(paid_date=today_date)
+        history_qs = history_qs.filter(paid_date=today_date)
     elif date_filter == 'yesterday':
-        history_list = history_list.filter(paid_date=today_date - timedelta(days=1))
+        history_qs = history_qs.filter(paid_date=today_date - timedelta(days=1))
     elif date_filter == 'this_week':
-        history_list = history_list.filter(paid_date__gte=this_week_start)
+        history_qs = history_qs.filter(paid_date__gte=this_week_start)
     elif date_filter == 'this_month':
-        history_list = history_list.filter(paid_date__gte=this_month_start)
+        history_qs = history_qs.filter(paid_date__gte=this_month_start)
     else:
         if from_date:
-            history_list = history_list.filter(paid_date__gte=from_date)
+            history_qs = history_qs.filter(paid_date__gte=from_date)
         if to_date:
-            history_list = history_list.filter(paid_date__lte=to_date)
+            history_qs = history_qs.filter(paid_date__lte=to_date)
 
     if staff_filter:
-        history_list = history_list.filter(collected_by_id=staff_filter)
+        history_qs = history_qs.filter(collected_by_id=staff_filter)
 
     if q:
-        history_list = history_list.filter(
+        history_qs = history_qs.filter(
             Q(loan__customer__name__icontains=q) |
             Q(loan__customer__phone__icontains=q) |
             Q(loan__loan_id__icontains=q)
         )
 
-    history_list = history_list.order_by('-paid_date', '-paid_at', '-id')
+    history_qs = history_qs.order_by('-paid_date', '-paid_at', '-id')
 
-    filtered_total = history_list.aggregate(t=Sum('paid_amount'))['t'] or 0
-    staff_list = User.objects.filter(profile__role='employee') if request.user.profile.role == 'admin' else []
+    due_count = due_qs.count()
+    history_agg = history_qs.aggregate(filtered_total=Sum('paid_amount'), cnt=Count('id'))
+    filtered_total = history_agg['filtered_total'] or 0
+    history_count = history_agg['cnt'] or 0
+
+    due_list = list(due_qs[:150]) if tab == 'due' else []
+    history_list = list(history_qs[:200]) if tab == 'history' else []
+    staff_list = list(User.objects.filter(profile__role='employee')) if request.user.profile.role == 'admin' else []
 
     return render(request, 'collections/list.html', {
         'tab': tab,
         'due_list': due_list,
+        'due_count': due_count,
         'due_preset': due_preset,
         'due_status': due_status,
         'due_today_count': due_today_count,
         'due_today_total': due_today_total,
         'collections': history_list,
+        'history_count': history_count,
         'today_total': today_total,
         'today_count': today_count,
         'week_total': week_total,
