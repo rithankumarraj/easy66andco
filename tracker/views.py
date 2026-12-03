@@ -97,14 +97,14 @@ _LAST_OVERDUE_SYNC = None
 
 
 def _sync_overdue_installments(loan=None):
-    """Automatically mark pending installments with due_date before today as overdue."""
+    """Automatically mark pending installments due on or before today as overdue."""
     global _LAST_OVERDUE_SYNC
     today_date = date.today()
     if loan is None and _LAST_OVERDUE_SYNC == today_date:
         return
     qs = Installment.objects.filter(
         status='pending',
-        due_date__lt=today_date,
+        due_date__lte=today_date,
     )
     if loan is not None:
         qs = qs.filter(loan=loan)
@@ -468,7 +468,7 @@ def loan_create(request):
                 else:
                     due = loan.start_date + timedelta(days=i * 30)
 
-                is_past = due < today_date
+                is_past = due <= today_date
                 Installment.objects.create(
                     loan=loan, num=i,
                     due_date=due, amount=emi,
@@ -828,7 +828,7 @@ def custom_collection(request):
 
             if not raw_amt or amt is None or amt <= 0:
                 if inst and inst.status == 'paid':
-                    inst.status = 'overdue' if inst.due_date < today_date else 'pending'
+                    inst.status = 'overdue' if inst.due_date <= today_date else 'pending'
                     inst.paid_amount = Decimal('0')
                     inst.paid_date = None
                     inst.paid_at = None

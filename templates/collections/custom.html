@@ -591,8 +591,12 @@
     const raw = inputEl.value.trim();
     const amtNum = raw !== '' ? parseFloat(raw) : 0;
     const tr = inputEl.closest('tr');
+    const dueIso = tr ? (tr.getAttribute('data-due-iso') || '') : '';
     inputEl.classList.toggle('is-history', amtNum > 0);
-    if (tr) tr.classList.toggle('row-paid', amtNum > 0);
+    if (tr) {
+      tr.classList.toggle('row-paid', amtNum > 0);
+      tr.classList.toggle('row-overdue', amtNum <= 0 && Boolean(dueIso && dueIso <= TODAY_ISO));
+    }
 
     if (remBal > 0 && n === rowCount && raw !== '' && amtNum > 0) {
       appendNextRows(10);
