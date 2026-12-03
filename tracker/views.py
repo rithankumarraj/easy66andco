@@ -607,7 +607,32 @@ def collection_list(request):
     due_today_total = due_today_inst.aggregate(t=Sum('amount'))['t'] or 0
     due_today_count = due_today_inst.count()
 
+    due_preset = request.GET.get('due_preset', '')
+    due_status = request.GET.get('due_status', '')
+    due_from = request.GET.get('from', '') if tab == 'due' else ''
+    due_to = request.GET.get('to', '') if tab == 'due' else ''
+    due_staff = request.GET.get('staff', '') if tab == 'due' else ''
+
     due_list = pending_inst
+    if due_preset == 'today':
+        due_list = due_list.filter(due_date=today_date)
+    elif due_preset == 'overdue':
+        due_list = due_list.filter(status='overdue')
+    elif due_preset == 'this_week':
+        due_list = due_list.filter(due_date__gte=this_week_start, due_date__lte=this_week_start + timedelta(days=6))
+    elif due_preset == 'this_month':
+        due_list = due_list.filter(due_date__gte=this_month_start, due_date__lte=today_date + timedelta(days=31))
+    else:
+        if due_from:
+            due_list = due_list.filter(due_date__gte=due_from)
+        if due_to:
+            due_list = due_list.filter(due_date__lte=due_to)
+
+    if due_status in ['overdue', 'pending']:
+        due_list = due_list.filter(status=due_status)
+    if due_staff:
+        due_list = due_list.filter(loan__assigned_staff_id=due_staff)
+
     if q:
         due_list = due_list.filter(
             Q(loan__customer__name__icontains=q) |
@@ -664,6 +689,8 @@ def collection_list(request):
     return render(request, 'collections/list.html', {
         'tab': tab,
         'due_list': due_list,
+        'due_preset': due_preset,
+        'due_status': due_status,
         'due_today_count': due_today_count,
         'due_today_total': due_today_total,
         'collections': history_list,

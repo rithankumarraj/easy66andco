@@ -128,20 +128,72 @@
     </div>
   </div>
 
-  <!-- Quick Search for Due Borrowers -->
+  <!-- Filters for Due Borrowers -->
   <form method="GET" class="filter-bar" style="margin-bottom:12px;">
     <input type="hidden" name="tab" value="due">
-    <div class="filter-inline-row" style="display:flex;gap:8px;align-items:center;width:100%;">
-      <div class="form-group filter-inline-grow" style="flex:1;min-width:0;">
-        <input type="text" id="liveCollectionSearch" name="q" value="{{ q }}" placeholder="Search customer, phone, loan ID..."
-          data-i18n-ph="ph_search_global" class="form-control" oninput="filterCollectionRows()" autocomplete="off">
+
+    <!-- Quick Presets -->
+    <div style="display:flex;gap:4px;flex-wrap:wrap;width:100%;margin-bottom:4px;">
+      <a href="{% url 'collection_list' %}?tab=due"
+        class="btn btn-sm {% if not due_preset and not from_date and not to_date and not due_status %}btn-primary{% else %}btn-outline{% endif %}"
+        data-i18n="lbl_all">All</a>
+      <a href="{% url 'collection_list' %}?tab=due&due_preset=overdue"
+        class="btn btn-sm {% if due_preset == 'overdue' %}btn-primary{% else %}btn-outline{% endif %}">Overdue</a>
+      <a href="{% url 'collection_list' %}?tab=due&due_preset=today"
+        class="btn btn-sm {% if due_preset == 'today' %}btn-primary{% else %}btn-outline{% endif %}"
+        data-i18n="lbl_today">Today</a>
+      <a href="{% url 'collection_list' %}?tab=due&due_preset=this_week"
+        class="btn btn-sm {% if due_preset == 'this_week' %}btn-primary{% else %}btn-outline{% endif %}"
+        data-i18n="lbl_week_coll">This Week</a>
+      <a href="{% url 'collection_list' %}?tab=due&due_preset=this_month"
+        class="btn btn-sm {% if due_preset == 'this_month' %}btn-primary{% else %}btn-outline{% endif %}"
+        data-i18n="lbl_month_coll">This Month</a>
+    </div>
+
+    <div class="form-group" style="flex:1;min-width:180px;">
+      <input type="text" id="liveCollectionSearch" name="q" value="{{ q }}" placeholder="Search customer, phone, loan ID..."
+        data-i18n-ph="ph_search_global" class="form-control" oninput="filterCollectionRows()" autocomplete="off">
+    </div>
+
+    <div class="form-group filter-date-col" style="min-width:130px;">
+      <label data-i18n="lbl_from_date">From Date</label>
+      <input type="date" name="from" value="{{ from_date }}" class="form-control" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}">
+    </div>
+
+    <div class="form-group filter-date-col" style="min-width:130px;">
+      <label data-i18n="lbl_to_date">To Date</label>
+      <input type="date" name="to" value="{{ to_date }}" class="form-control" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}">
+    </div>
+
+    <div class="form-group" style="min-width:120px;">
+      <label data-i18n="th_status">Status</label>
+      <select name="due_status" class="form-control">
+        <option value="">All Statuses</option>
+        <option value="overdue" {% if due_status == 'overdue' %}selected{% endif %}>Overdue</option>
+        <option value="pending" {% if due_status == 'pending' %}selected{% endif %}>Pending</option>
+      </select>
+    </div>
+
+    <div class="filter-inline-row" style="display:flex;gap:8px;align-items:flex-end;flex:1;min-width:180px;">
+      {% if request.user.profile.role == 'admin' %}
+      <div class="form-group filter-inline-grow" style="flex:1;min-width:140px;">
+        <label data-i18n="th_staff">Staff</label>
+        <select name="staff" class="form-control">
+          <option value="" data-i18n="lbl_all_staff">All Staff</option>
+          {% for st in staff_list %}
+          <option value="{{ st.pk }}" {% if staff_filter == st.pk|stringformat:"s" %}selected{% endif %}>
+            {{ st.get_full_name|default:st.username }}
+          </option>
+          {% endfor %}
+        </select>
       </div>
+      {% endif %}
+
       <div class="filter-actions-right" style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
         <button type="submit" class="btn btn-teal btn-sm" style="height:36px;">
-          <span class="material-symbols-outlined" style="font-size:16px;">search</span>
-          <span data-i18n="btn_search">Search</span>
+          <span class="material-symbols-outlined">filter_list</span> <span data-i18n="btn_filter">Filter</span>
         </button>
-        {% if q %}
+        {% if q or due_preset or from_date or to_date or due_status or staff_filter %}
         <a href="{% url 'collection_list' %}?tab=due" class="btn btn-outline btn-sm" data-i18n="btn_reset">Reset</a>
         {% endif %}
       </div>
