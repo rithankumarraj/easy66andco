@@ -515,39 +515,11 @@
           if (data.inst_id && instIdInput) {
             instIdInput.value = data.inst_id;
           }
-          if (data.tallied && data.tallied.length > 0) {
-            data.tallied.forEach(function (tItem) {
-              const idInp = document.querySelector(`#thavanaiRowsBody input[name="inst_id"][value="${tItem.inst_id}"]`);
-              if (idInp) {
-                const tRow = idInp.closest('tr');
-                const tAmtInp = tRow ? tRow.querySelector('input[name="collected_amt"]') : null;
-                if (tAmtInp) {
-                  const valStr = String(Math.round(tItem.paid_amount));
-                  tAmtInp.value = valStr;
-                  tAmtInp.setAttribute('data-orig-paid', valStr);
-                  tAmtInp.setAttribute('data-last-sent', valStr);
-                  tAmtInp.classList.add('is-history');
-                }
-                if (tRow) {
-                  tRow.classList.remove('row-overdue');
-                  tRow.classList.add('row-paid');
-                }
-              }
-            });
-            if (data.target_paid !== null && data.target_paid !== undefined) {
-              const targetStr = String(Math.round(data.target_paid));
-              inputEl.value = targetStr;
-              inputEl.setAttribute('data-orig-paid', targetStr);
-              inputEl.setAttribute('data-last-sent', targetStr);
-            }
-          } else {
-            const amtNum = raw !== '' ? parseFloat(raw) : 0;
-            inputEl.setAttribute('data-orig-paid', amtNum > 0 ? String(Math.round(amtNum)) : '');
-          }
-          const finalAmt = parseFloat(inputEl.value.trim()) || 0;
-          inputEl.classList.toggle('is-history', finalAmt > 0);
-          tr.classList.toggle('row-paid', finalAmt > 0);
-          if (finalAmt > 0) tr.classList.remove('row-overdue');
+          const amtNum = raw !== '' ? parseFloat(raw) : 0;
+          inputEl.setAttribute('data-orig-paid', amtNum > 0 ? String(Math.round(amtNum)) : '');
+          inputEl.classList.toggle('is-history', amtNum > 0);
+          tr.classList.toggle('row-paid', amtNum > 0);
+          if (amtNum > 0) tr.classList.remove('row-overdue');
           recalcBalances();
           setSaveStatus('saved', (data.outstanding <= 0 || data.status === 'completed') ? 'Loan Completed ✓' : 'Saved ✓');
         } else {
