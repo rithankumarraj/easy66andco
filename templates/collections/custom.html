@@ -609,7 +609,8 @@
   function recalcBalances() {
     let runningBal = GROSS_PRINCIPAL;
     let completedAtRow = null;
-    let dueTillToday = 0;
+    let scheduledDueTillToday = 0;
+    let totalCollectedAll = 0;
 
     for (let n = 1; n <= rowCount; n++) {
       const amtInput = document.querySelector(`input[data-amt-row="${n}"]`);
@@ -628,11 +629,12 @@
       }
       if (tr) tr.style.display = '';
 
-      if (dueIso && dueIso <= TODAY_ISO && amt <= 0) {
-        dueTillToday += instAmt;
+      if (dueIso && dueIso <= TODAY_ISO) {
+        scheduledDueTillToday += instAmt;
       }
 
       if (amt > 0) {
+        totalCollectedAll += amt;
         runningBal = Math.max(0, runningBal - amt);
         balSpan.textContent = formatRs(runningBal);
         balSpan.classList.remove('pending-bal');
@@ -646,6 +648,8 @@
         balSpan.classList.remove('cleared');
       }
     }
+
+    const dueTillToday = Math.max(0, scheduledDueTillToday - totalCollectedAll);
 
     const dueEl = document.getElementById('liveDueTillToday');
     const dueBadge = document.getElementById('dueTillTodayBadge');

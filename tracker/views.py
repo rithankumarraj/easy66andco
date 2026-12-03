@@ -862,12 +862,13 @@ def custom_collection(request):
             selected_loan.status = new_status
             selected_loan.save(update_fields=['status'])
 
-        due_till_today_val = float(
+        due_sched = float(
             selected_loan.installments
             .filter(due_date__lte=today_date)
-            .exclude(status='paid')
             .aggregate(t=Sum('amount'))['t'] or 0
         )
+        paid_total_val = float(selected_loan.paid_total())
+        due_till_today_val = max(0.0, due_sched - paid_total_val)
 
         return JsonResponse({
             'ok': True,
@@ -1030,10 +1031,15 @@ def custom_collection(request):
     )
 
     today_iso = date.today().strftime('%Y-%m-%d')
-    due_till_today = sum(
+    scheduled_due_till_today = sum(
         r['inst_amount'] for r in installment_rows
-        if r['status'] != 'paid' and r['due_date_iso'] <= today_iso
+        if r['due_date_iso'] <= today_iso
     )
+    total_paid_so_far = sum(
+        (r['paid_amount'] or 0) for r in installment_rows
+        if r['status'] == 'paid'
+    )
+    due_till_today = max(0.0, scheduled_due_till_today - total_paid_so_far)
     due_till_today_count = sum(
         1 for r in installment_rows
         if r['status'] != 'paid' and r['due_date_iso'] <= today_iso
